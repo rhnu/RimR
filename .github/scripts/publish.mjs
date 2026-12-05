@@ -1,36 +1,29 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { releaseInfo, reportError, run } from './common.mjs';
+import { changelogNotes, releaseInfo, reportError, run } from './common.mjs';
 import { sha256, verify } from './artifacts.mjs';
-import { api, requireDraft, verifyTag } from './github.mjs';
-
-export function releaseNotes(body, notes) {
-  const start = '<!-- rimr-signing:start -->';
-  const end = '<!-- rimr-signing:end -->';
-  const block = `${start}\n${notes}\n${end}`;
-  const before = body.indexOf(start);
-  const after = body.indexOf(end);
-  if (before < 0 !== after < 0 || (before >= 0 && after < before))
-    throw new Error('Malformed installer signing section in draft release');
-  return before < 0
-    ? `${body.trim()}\n\n${block}`.trim()
-    : body.slice(0, before) + block + body.slice(after + end.length);
-}
+import { api, findRelease, requireDraft, verifyTag } from './github.mjs';
 
 async function main() {
   if (!process.env.GH_TOKEN || !process.env.GITHUB_REPOSITORY)
     throw new Error('GitHub release credentials are required');
   const info = releaseInfo(process.env.RIMR_RELEASE_VERSION, process.env.RIMR_RELEASE_TAG);
   const sha = process.env.RIMR_RELEASE_SHA;
-  const files = await verify('dist-release', { ...info, sha }, process.env.GITHUB_REPOSITORY);
+  const notes = changelogNotes(info.version);
+  const files = await verify(
+    'dist-release',
+    { ...info, sha, notes },
+    process.env.GITHUB_REPOSITORY,
+  );
   await verifyTag(info.tag, sha);
-  let release = await api(`releases/tags/${encodeURIComponent(info.tag)}`, 'GET', undefined, true);
+  let release = await findRelease(info.tag);
   requireDraft(release, info.tag);
-  const notes = `All updater signatures have been verified against the application's public key and release version.\n\nOS code-signing status (separate from updater signatures):\n${files
+  const signing = `All updater signatures have been verified against the application's public key and release version.\n\nOS code-signing status (separate from updater signatures):\n${files
     .filter((file) => file.osSignature)
     .map((file) => `- ${file.name}: ${file.osSignature}`)
     .join('\n')}\n`;
+  const body = `${notes}\n\n## Installer signatures\n\n${signing}`;
   if (!release) {
     release = await api('releases', 'POST', {
       tag_name: info.tag,
@@ -38,8 +31,7 @@ async function main() {
       name: `RimR ${info.tag}`,
       draft: true,
       prerelease: info.prerelease,
-      generate_release_notes: true,
-      body: releaseNotes('', notes),
+      body,
     });
   }
   const assets = [
@@ -77,14 +69,14 @@ async function main() {
   await verifyTag(info.tag, sha);
   await api(`releases/${release.id}`, 'PATCH', {
     draft: false,
-    body: releaseNotes(release.body ?? '', notes),
+    body,
     prerelease: info.prerelease,
-    make_latest: info.prerelease ? 'false' : 'true',
+    make_latest: info.prerelease ? 'false' : 'legacy',
   });
   if (process.env.GITHUB_STEP_SUMMARY)
     writeFileSync(
       process.env.GITHUB_STEP_SUMMARY,
-      `Published RimR ${info.tag} from ${sha}.\n\n${notes}`,
+      `Published RimR ${info.tag} from ${sha}.\n\n${body}`,
     );
 }
 

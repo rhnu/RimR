@@ -1,8 +1,16 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { appVersion, git, loadTargets, output, releaseInfo, reportError } from './common.mjs';
-import { api, requireDraft, verifyTag } from './github.mjs';
+import {
+  appVersion,
+  changelogNotes,
+  git,
+  loadTargets,
+  output,
+  releaseInfo,
+  reportError,
+} from './common.mjs';
+import { findRelease, requireDraft, verifyTag } from './github.mjs';
 
 export function scopes(paths, force = false) {
   const result = { frontend: force, rust: force };
@@ -34,13 +42,17 @@ export function scopes(paths, force = false) {
   return result;
 }
 
-export function selectTag(tags, requested = '') {
-  const versions = tags.filter((tag) => tag.startsWith('v'));
-  if (requested && !versions.includes(requested))
-    throw new Error(`Tag ${requested} does not point at the selected commit`);
-  if (versions.length > 1)
-    throw new Error(`Multiple release tags point at this commit: ${versions.join(', ')}`);
-  return requested || versions[0] || '';
+export function requestedTag(name, ref, event) {
+  if (name === 'workflow_dispatch') {
+    if (ref !== 'refs/heads/main') throw new Error('Release retries must run from main');
+    const tag = event.inputs?.tag;
+    if (!tag || !/^v[0-9][0-9A-Za-z.+-]*$/.test(tag))
+      throw new Error('An existing version tag is required');
+    return tag;
+  }
+  return name === 'push' && !event.deleted && ref.startsWith('refs/tags/v')
+    ? ref.slice('refs/tags/'.length)
+    : '';
 }
 
 function changedPaths(event, name, sha) {
@@ -63,37 +75,25 @@ export async function main() {
   const name = process.env.GITHUB_EVENT_NAME;
   const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
   let sha = git('rev-parse', 'HEAD');
-  let tag = '';
-  if (name === 'workflow_dispatch') {
-    if (process.env.GITHUB_REF !== 'refs/heads/main')
-      throw new Error('Release retries must run from main');
-    const requested = event.inputs?.tag;
-    if (!requested || !/^v[0-9][0-9A-Za-z.+-]*$/.test(requested))
-      throw new Error('An existing version tag is required');
-    const resolved = git('rev-parse', '--verify', `refs/tags/${requested}^{commit}`);
-    git('merge-base', '--is-ancestor', resolved, sha);
-    git('checkout', '--detach', resolved);
-    sha = resolved;
-    tag = selectTag(git('tag', '--points-at', sha).split('\n'), requested);
-  } else if (name === 'push' && process.env.GITHUB_REF === 'refs/heads/main') {
-    tag = selectTag(git('tag', '--points-at', sha).split('\n'));
-  }
-  const info = tag ? releaseInfo(appVersion(), tag) : { version: '', tag: '', prerelease: false };
-  if (tag && git('cat-file', '-t', `refs/tags/${tag}`) !== 'tag')
-    throw new Error('Release tags must be annotated');
+  const tag = requestedTag(name, process.env.GITHUB_REF, event);
+  let info = { version: '', tag: '', prerelease: false };
   if (tag) {
+    if (name === 'workflow_dispatch') {
+      sha = git('rev-parse', '--verify', `refs/tags/${tag}^{commit}`);
+      git('checkout', '--detach', sha);
+    }
+    git('merge-base', '--is-ancestor', sha, 'refs/remotes/origin/main');
+    info = releaseInfo(appVersion(), tag);
+    changelogNotes(info.version);
     await verifyTag(tag, sha);
-    requireDraft(
-      await api(`releases/tags/${encodeURIComponent(tag)}`, 'GET', undefined, true),
-      tag,
-    );
+    requireDraft(await findRelease(tag), tag);
   }
-  const paths = changedPaths(event, name, sha);
+  const paths = tag ? null : changedPaths(event, name, sha);
   const targets = loadTargets();
   output({
     sha,
     ...info,
-    ...scopes(paths ?? [], Boolean(tag) || paths === null),
+    ...scopes(paths ?? [], paths === null),
     targets: JSON.stringify(targets),
     'quality-runner': targets.include.find((target) => target.platform === 'windows').runner,
     'compatibility-targets': JSON.stringify({

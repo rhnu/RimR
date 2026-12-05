@@ -1,4 +1,4 @@
-export async function api(path, method = 'GET', body, allowMissing = false) {
+export async function api(path, method = 'GET', body) {
   if (!process.env.GH_TOKEN || !process.env.GITHUB_REPOSITORY)
     throw new Error('GitHub release credentials are required');
   const response = await fetch(
@@ -15,10 +15,19 @@ export async function api(path, method = 'GET', body, allowMissing = false) {
       signal: AbortSignal.timeout(60_000),
     },
   );
-  if (allowMissing && response.status === 404) return null;
   if (!response.ok)
     throw new Error(`GitHub ${method} ${path}: ${response.status} ${await response.text()}`);
   return response.json();
+}
+
+// The release-by-tag REST endpoint only promises published releases. Listing also finds drafts on retry.
+export async function findRelease(tag) {
+  for (let page = 1; ; page++) {
+    const releases = await api(`releases?per_page=100&page=${page}`);
+    const release = releases.find((item) => item.tag_name === tag);
+    if (release) return release;
+    if (releases.length < 100) return null;
+  }
 }
 
 export function requireDraft(release, tag) {

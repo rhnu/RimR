@@ -40,6 +40,7 @@ Windows 是主要支持平台，Linux 和 macOS 构建仍属实验性支持。�
 
 ## 进一步了解
 
+- [更新日志](CHANGELOG.md)
 - [使用与故障处理](docs/features.md)：列表、搜索、标签、导入、日志和文件操作。
 - [设计说明](docs/design.md)：身份、数据归属、持久化和升级边界。
 - [开发说明](docs/development.md)：本地启动、架构约束和质量检查。

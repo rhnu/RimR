@@ -17,18 +17,22 @@ pnpm tauri dev
 
 应用版本只在根 `Cargo.toml` 的 `workspace.package.version` 定义。Rust 成员继承它，Tauri 配置不再单独声明版本，前端通过 Tauri API 读取实际运行版本。不要给 private 的 Node 包添加应用版本，也不要从 tag 覆盖构建版本。
 
-发布前将 main 与 origin/main 同步，并保持工作区及暂存区干净。从根目录执行：
+开发期间，将用户可见的变化写到[更新日志](../CHANGELOG.md)的 `## Unreleased` 下。每项用一条简短的列表说明，便于在 GitHub 和应用内阅读。
+
+准备发版时，将本次条目移到单独的二级标题下，例如 `## 0.5.0`，保留 `Unreleased` 供后续开发使用。标题使用完整 Cargo 版本，预发布也有独立条目，例如 `## 0.5.0-rc.1`。更新根 `Cargo.toml` 的版本后运行 `cargo update --workspace`，将更新日志、版本和 `Cargo.lock` 一起合并到 main。
+
+在需要发布的那次提交上手动创建带注释的 tag，并单独推送该 tag。例如发布 0.5.0 时执行以下命令。
 
 ```powershell
-pnpm release patch --dry-run
-pnpm release patch
+git tag -a v0.5.0 -m "RimR v0.5.0"
+git push origin v0.5.0
 ```
 
-也可指定 `minor`、`major` 或精确版本，例如 `pnpm release 0.3.0-rc.1`。版本必须严格递增；从 rc 转为同一正式版时指定精确版本。安装器版本各数字分量不超过 65535，发布版本不接受 build metadata；预发布标识内部不能带连字符，以兼容 RPM。`--dry-run` 仍核对干净的 main 和远端引用，但不 fetch、修改文件、执行检查或推送。
+发布版本按 SemVer 递增。安装器要求三个数字分量各不超过 65535，版本省略 build metadata，预发布标识内部不能带连字符，以兼容 RPM。
 
-发布工具通过 Cargo 更新工作区包的锁文件版本，确认外部依赖没有变化，运行完整 `pnpm check`，仅提交版本文件并创建 annotated tag，然后原子推送 main 与这个 tag。Windows 的发布检查使用 `target/release-check`，避免检查重编译时替换正在运行的 xtask。失败保留现场，修复原因后再处理；不会自动 reset 或删除 tag。`--no-push` 完成本地提交和 tag，并输出准确的原子推送命令。
+推送 `v<semver>` tag 触发发布。CI 核对 tag 指向 main 历史中的提交、tag 与该提交的 Cargo 版本一致，并在构建前读取对应版本的非空更新条目。重试同一版本时，可在 CI 的手动入口选择 main 并填入已有 tag。检查、构建和读取更新日志始终使用 tag 指向的提交。
 
-自动发布以 main 的 push 为入口：只有该次提交恰好对应一个与 Cargo 版本相同的 `v<semver>` annotated tag，才会在全部检查通过后构建三平台安装包。必须一次原子推送提交和 tag；事后单独补推 tag 不触发发布。重试时在 CI 的手动入口选择 main 并填写已有 tag；该提交必须属于 main 历史，构建与验证始终使用 tag 指向的提交。
+GitHub Release 和应用更新清单 `latest.json` 的 `notes` 使用同一段更新条目。Release 末尾另外列出安装包签名状态，重试草稿时从同一份更新日志重新生成正文。
 
 Windows x86_64 发布 NSIS 安装程序，Linux x86_64 发布 AppImage、deb 和 rpm，macOS arm64 发布 DMG 与应用更新归档。全部产物验证提交、版本、架构、类型、SHA256 及 Tauri 更新签名后才公开 Release；失败保留草稿，重试可补齐草稿，已经公开的版本拒绝覆盖。校验文件为 `SHA256SUMS`，更新清单为 `latest.json`。稳定版更新端点固定为 `https://github.com/rhnu/rimr/releases/latest/download/latest.json`；预发布不替换稳定更新源。
 
@@ -52,7 +56,7 @@ pnpm bundle
 
 构建和发布脚本使用官方 Tauri signer 生成签名，并通过 `@kaito-tokyo/minisign-verify` 验证文件签名、可信注释及版本。预发布的原生包元数据调整完成后，按应用完整 SemVer 重新签名，避免签名引用修改前的内容或仅有数字的安装器版本。
 
-CI 按变更范围并行检查，发布提交强制完整检查。main 更新 Cargo 缓存，PR 恢复缓存；发布也在 main 作用域执行，便于后续版本复用缓存。前端资源受 Tauri 平台环境影响，各平台打包时分别构建，不跨平台复用 `dist`。
+PR 和 main 推送按变更范围并行检查，发布 tag 运行完整检查。main 更新 Cargo 缓存，PR 和 tag 构建可读取 main 的缓存。前端资源受 Tauri 平台环境影响，各平台打包时分别构建，不跨平台复用 `dist`。
 
 ## Rust 边界
 

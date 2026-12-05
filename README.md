@@ -40,6 +40,7 @@ Starting with 0.4.0, RimR checks for stable updates at startup. You can also use
 
 ## Learn more
 
+- [Changelog](CHANGELOG.md)
 - [Usage and troubleshooting](docs/features.md): lists, search, tags, imports, logs, and file operations.
 - [Design](docs/design.md): identities, data ownership, persistence, and upgrade boundaries.
 - [Development](docs/development.md): local setup, architecture constraints, and checks.

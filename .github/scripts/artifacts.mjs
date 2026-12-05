@@ -222,7 +222,7 @@ export async function verify(directory, expected, repository) {
       signature: readFileSync(join(directory, `${file.name}.sig`), 'utf8').trim(),
     };
   });
-  const latest = `${JSON.stringify(updaterManifest(expected.version, expected.tag, repository, updates), null, 2)}\n`;
+  const latest = `${JSON.stringify(updaterManifest(expected, repository, updates), null, 2)}\n`;
   writeFileSync(join(directory, 'latest.json'), latest);
   const allFiles = [
     ...files,

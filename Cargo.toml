@@ -10,7 +10,7 @@ members = [
 resolver = "2"
 
 [workspace.package]
-version = "0.4.5"
+version = "0.5.0"
 edition = "2024"
 authors = ["Rhynia"]
 license = "GPL-3.0"
@@ -30,7 +30,6 @@ keyvalues-serde = "0.2.4"
 log = "0.4.35"
 quick-xml = "0.42.0"
 regex = "1.13.2"
-semver = "1.0.28"
 rimr-bindings = { path = "modules/rimr-bindings" }
 rimr-app = { path = "modules/rimr-app" }
 rimr-core = { path = "modules/rimr-core" }
@@ -51,7 +50,6 @@ tempfile = "3.27.0"
 thiserror = "2.0.21"
 time = "0.3.55"
 tokio = "1.54.1"
-toml_edit = "0.25.21"
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 uuid = { version = "1.29.3", features = ["v4", "serde"] }

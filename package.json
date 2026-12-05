@@ -20,7 +20,6 @@
     "fmt": "oxfmt --write . && pnpm docs:fix",
     "fmt:check": "oxfmt --check . && pnpm docs:check",
     "test": "pnpm --filter rimr test",
-    "release": "cargo run --locked -p xtask -- release",
     "ci:test": "node --test .github/scripts/ci.test.mjs .github/scripts/native-packages.test.mjs",
     "check": "pnpm ci:test && pnpm bindings:check && pnpm fmt:check && pnpm lint && pnpm typecheck && pnpm build:assets && pnpm test && pnpm rust:check && pnpm rust:fmt:check && pnpm rust:lint && pnpm rust:test",
     "lint:fix": "pnpm lint --fix",

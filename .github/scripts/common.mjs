@@ -37,6 +37,22 @@ export function releaseInfo(version, tag = `v${version}`) {
   return { version, tag, prerelease: version.includes('-') };
 }
 
+/** Extract the version's plain Markdown list from the tagged checkout. */
+export function changelogNotes(version, markdown = readFileSync('CHANGELOG.md', 'utf8')) {
+  const sections = markdown
+    .split(/^##[ \t]+/m)
+    .slice(1)
+    .map((section) => section.split(/\r?\n/))
+    .filter(([heading]) => heading.trimEnd() === version);
+  if (sections.length !== 1)
+    throw new Error(
+      `Expected one "## ${version}" section in CHANGELOG.md, found ${sections.length}`,
+    );
+  const notes = sections[0].slice(1).join('\n').trim();
+  if (!notes) throw new Error(`Empty "## ${version}" section in CHANGELOG.md`);
+  return notes;
+}
+
 export function output(values) {
   const lines = Object.entries(values)
     .map(([key, value]) => `${key}=${value}\n`)

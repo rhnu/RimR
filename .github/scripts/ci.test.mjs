@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createHash, generateKeyPairSync, sign } from 'node:crypto';
-import { releaseInfo } from './common.mjs';
-import { scopes, selectTag } from './plan.mjs';
+import { changelogNotes, releaseInfo } from './common.mjs';
+import { requestedTag, scopes } from './plan.mjs';
 import { assetName, sha256, verifyMagic, verifyManifests } from './artifacts.mjs';
 import { requireDraft } from './github.mjs';
-import { releaseNotes } from './publish.mjs';
 import { withMountedDmg } from './native-packages.mjs';
 import { updaterManifest, verifyUpdaterSignature } from './updater.mjs';
 
@@ -32,12 +31,36 @@ test('documentation changes avoid compilations while shared inputs force both la
   assert.deepEqual(scopes([], true), { frontend: true, rust: true });
 });
 
-test('release intent requires an unambiguous version tag at the selected commit', () => {
-  assert.equal(selectTag(['docs']), '');
-  assert.equal(selectTag(['docs', 'v1.2.3']), 'v1.2.3');
-  assert.equal(selectTag(['v1.2.3'], 'v1.2.3'), 'v1.2.3');
-  assert.throws(() => selectTag(['v1.2.3', 'v1.2.4']));
-  assert.throws(() => selectTag([], 'v1.2.3'));
+test('only a pushed version tag or an explicit retry from main requests a release', () => {
+  const tag = 'v1.2.3-rc.1';
+  const ref = `refs/tags/${tag}`;
+  const retry = { inputs: { tag } };
+  assert.equal(requestedTag('push', ref, {}), tag);
+  assert.equal(requestedTag('push', ref, { deleted: true }), '');
+  assert.equal(requestedTag('push', 'refs/heads/main', {}), '');
+  assert.equal(requestedTag('push', 'refs/tags/docs', {}), '');
+  assert.equal(requestedTag('pull_request', 'refs/pull/1/merge', {}), '');
+  assert.equal(requestedTag('workflow_dispatch', 'refs/heads/main', retry), tag);
+  assert.throws(() => requestedTag('workflow_dispatch', ref, retry));
+  assert.throws(() => requestedTag('workflow_dispatch', 'refs/heads/main', {}));
+});
+
+test('release notes select one nonempty exact version and exclude unreleased and older changes', () => {
+  const markdown = [
+    '## Unreleased',
+    '- Upcoming',
+    '## 1.2.0',
+    '- New sorting',
+    '- Search fixes',
+    '## 1.2.0-rc.1',
+    '- Preview',
+    '## 1.1.0',
+  ].join('\r\n\r\n');
+  assert.equal(changelogNotes('1.2.0', markdown), '- New sorting\n\n- Search fixes');
+  assert.equal(changelogNotes('1.2.0-rc.1', markdown), '- Preview');
+  assert.throws(() => changelogNotes('1.3.0', markdown), /1\.3\.0/);
+  assert.throws(() => changelogNotes('1.1.0', markdown), /Empty/);
+  assert.throws(() => changelogNotes('1.2.0', `${markdown}\n## 1.2.0\n- More`), /found 2/);
 });
 
 test('tags must exactly match the resolved Cargo version and installers must represent it', () => {
@@ -199,14 +222,16 @@ test('updater verification authenticates bytes, public key, trusted comment and 
     );
 });
 
-test('updater manifests preserve prereleases and reference stable GitHub release asset names', () => {
-  const manifest = updaterManifest('1.2.3-rc.1', 'v1.2.3-rc.1', 'owner/repo', [
+test('updater manifests include release notes, prereleases and stable GitHub asset names', () => {
+  const release = { version: '1.2.3-rc.1', tag: 'v1.2.3-rc.1', notes: '- Fix loading' };
+  const manifest = updaterManifest(release, 'owner/repo', [
     { platform: 'windows', architecture: 'x86_64', name: 'setup.exe', signature: 'windows-sig' },
     { platform: 'linux', architecture: 'x86_64', name: 'RimR.AppImage', signature: 'linux-sig' },
     { platform: 'macos', architecture: 'arm64', name: 'RimR.app.tar.gz', signature: 'macos-sig' },
   ]);
   assert.deepEqual(manifest, {
     version: '1.2.3-rc.1',
+    notes: '- Fix loading',
     platforms: {
       'windows-x86_64': {
         signature: 'windows-sig',
@@ -222,20 +247,13 @@ test('updater manifests preserve prereleases and reference stable GitHub release
       },
     },
   });
-  assert.throws(() => updaterManifest('1.2.3', 'v1.2.3', '../repository', []));
+  assert.throws(() => updaterManifest(release, '../repository', []));
 });
 
-test('public releases cannot be overwritten and draft retries refresh signing notes without losing release notes', () => {
+test('draft releases can be retried and public releases cannot be overwritten', () => {
   requireDraft(null, 'v1.2.3');
   requireDraft({ draft: true }, 'v1.2.3');
   assert.throws(() => requireDraft({ draft: false }, 'v1.2.3'));
-  const body = releaseNotes('Changes: fix loading.', 'Windows: unsigned');
-  const refreshed = releaseNotes(body, 'Windows: signed');
-  assert.ok(refreshed.includes('Changes: fix loading.'));
-  assert.ok(refreshed.includes('Windows: signed'));
-  assert.ok(!refreshed.includes('Windows: unsigned'));
-  assert.equal(releaseNotes(refreshed, 'Windows: signed'), refreshed);
-  assert.throws(() => releaseNotes('<!-- rimr-signing:start -->broken', 'new'));
 });
 
 test('DMG inspection detaches and cleans up after success or failure', () => {
