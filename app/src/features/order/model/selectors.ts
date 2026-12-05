@@ -7,13 +7,10 @@ import type {
   TagDefDto,
 } from '@/commands';
 import { childSortableId, entrySortableId } from '@/features/order/dnd-ids';
-import { compileSmartModSearch, type CompiledSmartSearch } from '@/domain/mod-list/smart-search';
+import { compileSmartModSearch } from '@/domain/mod-list/smart-search';
+import { searchOrderRows, type SearchMode, type SearchResultRow } from './list-search';
 
-export {
-  buildInactiveRenderRows,
-  filterInactiveMods,
-  type InactiveRenderRow,
-} from './inactive-selectors';
+export { buildInactiveRows, type InactiveRenderRow } from './inactive-selectors';
 
 export type SelectionClickModifiers = {
   ctrlKey?: boolean;
@@ -26,7 +23,7 @@ export type SelectionUpdate = {
   anchorId: string;
 };
 
-export type ActiveRenderRow =
+type ActiveRow =
   | {
       kind: 'entry';
       id: string;
@@ -43,8 +40,11 @@ export type ActiveRenderRow =
       depth: 1;
     };
 
+export type ActiveRenderRow = SearchResultRow<ActiveRow>;
+
 export type ActiveRenderOptions = {
   query: string;
+  searchMode: SearchMode;
   aliases: DisplayAliasDto[];
   modByPackageId: Map<string, ModMetadataDto>;
   modTags: ModTagBindingDto[];
@@ -92,11 +92,7 @@ export function buildActiveRenderRows(
     modTags: options.modTags,
     tagDefs: options.tagDefs,
   });
-  const rows: ActiveRenderRow[] = [];
-  for (const entry of entries) {
-    rows.push(...entryRenderRows(entry, search));
-  }
-  return rows;
+  return searchOrderRows(entries.flatMap(entryRenderRows), search, options.searchMode);
 }
 
 export function pruneSelection(selected: Set<string>, visibleIds: string[]): Set<string> {
@@ -143,34 +139,15 @@ function toggledSelection(current: Set<string>, clickedId: string): SelectionUpd
   return { selected, anchorId: clickedId };
 }
 
-function entryRenderRows(entry: ModListEntryDto, search: CompiledSmartSearch): ActiveRenderRow[] {
-  if (entry.kind === 'group') {
-    return groupRenderRows(entry, search);
-  }
-  if (entry.kind === 'mod' && entry.active === false) {
-    return [];
-  }
-  if (
-    entry.kind === 'separator'
-      ? search.matchesSeparator(entry.title)
-      : search.matchesIdentity(entry.identity)
-  ) {
-    return [{ kind: 'entry', id: entrySortableId(entry.id), entry, entryId: entry.id, depth: 0 }];
-  }
-  return [];
+function entryRenderRows(entry: ModListEntryDto): ActiveRow[] {
+  if (entry.kind === 'group') return groupRenderRows(entry);
+  if (entry.kind === 'mod' && entry.active === false) return [];
+  return [{ kind: 'entry', id: entrySortableId(entry.id), entry, entryId: entry.id, depth: 0 }];
 }
 
-function groupRenderRows(
-  entry: Extract<ModListEntryDto, { kind: 'group' }>,
-  search: CompiledSmartSearch,
-): ActiveRenderRow[] {
-  const activeChildren = entry.entries.filter((child) => child.active !== false);
-  const children = activeChildren.filter((child) =>
-    search.matchesIdentity(child.identity, { groupName: entry.name }),
-  );
-  if (children.length === 0) {
-    return [];
-  }
+function groupRenderRows(entry: Extract<ModListEntryDto, { kind: 'group' }>): ActiveRow[] {
+  const children = entry.entries.filter((child) => child.active !== false);
+  if (children.length === 0) return [];
   return [
     { kind: 'entry', id: entrySortableId(entry.id), entry, entryId: entry.id, depth: 0 },
     ...children.map((child) => ({

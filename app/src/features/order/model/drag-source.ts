@@ -1,5 +1,6 @@
 import type { ModListDto, ModListEntryDto, ModListGroupChildDto, ModMetadataDto } from '@/commands';
 import { isPackageAddressableMod } from '@/domain/mods/catalog';
+import { normalizePackageId } from '@/domain/mods/identity';
 import { entryIndex, parseDragTarget, type DndSide } from '@/features/order/dnd-ids';
 
 export type DragSelection = {
@@ -18,7 +19,14 @@ export type DragSource = { id: string } & (
       grabbed: ModMetadataDto | undefined;
     }
   | { kind: 'entry'; side: DndSide; index: number; entries: ModListEntryDto[] }
-  | { kind: 'child'; side: DndSide; groupId: string; index: number; child: ModListGroupChildDto }
+  | {
+      kind: 'child';
+      side: DndSide;
+      groupId: string;
+      index: number;
+      child: ModListGroupChildDto;
+      group: Extract<ModListEntryDto, { kind: 'group' }>;
+    }
 );
 
 /** Resolves a grabbed row and its visible selection for both the overlay and the drop. */
@@ -35,15 +43,22 @@ export function resolveDragSource(
       selection.selectedInactiveCatalogKeys,
       selection.orderedInactiveCatalogKeys,
     );
+    const packageIds = new Set<string>();
+    const mods: ModMetadataDto[] = [];
+    for (const key of keys) {
+      const mod = selection.modByCatalogKey.get(key);
+      if (!mod || !isPackageAddressableMod(mod)) continue;
+      const packageId = normalizePackageId(mod.packageId);
+      if (packageIds.has(packageId)) continue;
+      packageIds.add(packageId);
+      mods.push(mod);
+    }
     return {
       id: activeId,
       kind: 'catalog',
       catalogKey: grabbed.catalogKey,
       grabbed: selection.modByCatalogKey.get(grabbed.catalogKey),
-      mods: keys.flatMap((key) => {
-        const mod = selection.modByCatalogKey.get(key);
-        return mod && isPackageAddressableMod(mod) ? [mod] : [];
-      }),
+      mods,
     };
   }
   if (grabbed.kind === 'panel') return null;
@@ -80,7 +95,7 @@ export function groupChildAt(modList: ModListDto, groupId: string, childId: stri
   if (group?.kind !== 'group') return null;
   const index = group.entries.findIndex((child) => child.id === childId);
   const child = group.entries[index];
-  return child ? { index, child } : null;
+  return child ? { index, child, group } : null;
 }
 
 function orderedSelectedDragIds(

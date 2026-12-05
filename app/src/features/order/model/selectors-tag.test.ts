@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { DisplayAliasDto, ModMetadataDto, ModTagBindingDto, TagDefDto } from '@/commands';
+import type { ModTagBindingDto, TagDefDto } from '@/commands';
 import { mod } from '@/domain/mod-list/test-fixtures';
-import { buildInactiveRenderRows, filterInactiveMods } from './selectors';
-import { compileSmartModSearch } from '@/domain/mod-list/smart-search';
+import { buildInactiveRows } from './selectors';
+import { searchOrderRows } from './list-search';
+import { filteredCatalogMods, searchFor } from './selectors-test-fixtures';
 
 describe('order model tag filtering', () => {
   it('filters inactive mods by tag name in the search text', () => {
@@ -29,7 +30,7 @@ describe('order model tag filtering', () => {
     ];
 
     expect(
-      filterInactiveMods(inactiveMods, searchFor('qual', inactiveMods, [], modTags, tagDefs)).map(
+      filteredCatalogMods(inactiveMods, searchFor('qual', inactiveMods, [], modTags, tagDefs)).map(
         (item) => item.packageId,
       ),
     ).toEqual(['vanilla.expanded.framework']);
@@ -70,19 +71,19 @@ describe('order model tag filtering', () => {
     ];
 
     expect(
-      filterInactiveMods(
+      filteredCatalogMods(
         inactiveMods,
         searchFor('#quality', inactiveMods, [], modTags, tagDefs),
       ).map((item) => item.packageId),
     ).toEqual(['vanilla.expanded.framework']);
     expect(
-      filterInactiveMods(
+      filteredCatalogMods(
         inactiveMods,
         searchFor('#cosmetic', inactiveMods, [], modTags, tagDefs),
       ).map((item) => item.packageId),
     ).toEqual(['owlchemist.wallutilities']);
     expect(
-      filterInactiveMods(inactiveMods, searchFor('', inactiveMods, [], modTags, tagDefs)).map(
+      filteredCatalogMods(inactiveMods, searchFor('', inactiveMods, [], modTags, tagDefs)).map(
         (item) => item.packageId,
       ),
     ).toEqual(['vanilla.expanded.framework', 'owlchemist.wallutilities']);
@@ -104,7 +105,7 @@ describe('order model tag render rows', () => {
       mod('c.extra', 'Extra'),
       mod('d.other', 'Other'),
     ];
-    const rows = buildInactiveRenderRows(
+    const orderedRows = buildInactiveRows(
       [
         {
           kind: 'group',
@@ -127,8 +128,12 @@ describe('order model tag render rows', () => {
           ['c.extra', mod('c.extra', 'Extra')],
           ['d.other', mod('d.other', 'Other')],
         ]),
-        search: searchFor('#q', catalogMods, [], modTags, tagDefs),
       },
+    );
+    const rows = searchOrderRows(
+      orderedRows,
+      searchFor('#q', catalogMods, [], modTags, tagDefs),
+      'filter',
     );
 
     expect(rows.map((row) => row.id)).toEqual([
@@ -138,18 +143,3 @@ describe('order model tag render rows', () => {
     ]);
   });
 });
-
-function searchFor(
-  query: string,
-  mods: ModMetadataDto[],
-  aliases: DisplayAliasDto[] = [],
-  modTags: ModTagBindingDto[] = [],
-  tagDefs: TagDefDto[] = [],
-) {
-  return compileSmartModSearch(query, {
-    aliases,
-    modByPackageId: new Map(mods.map((item) => [item.packageId, item])),
-    modTags,
-    tagDefs,
-  });
-}

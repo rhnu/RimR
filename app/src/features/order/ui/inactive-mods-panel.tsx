@@ -22,7 +22,9 @@ import type { Selection } from '@/features/order/types';
 import { INACTIVE_DROP_ID } from '@/features/order/dnd-ids';
 import type { DiagnosticItem } from '@/domain/diagnostics/suppression';
 import type { OrderDiagnosticTarget } from '../model/diagnostic-targets';
+import type { SearchMode } from '../model/list-search';
 import type { RowDiagnosticNavigation } from './diagnostic-row-menu';
+import { ListSearchControls, useListSearch, type RowSearchProps } from './list-search';
 
 type RowProps = {
   aliases: DisplayAliasDto[];
@@ -65,30 +67,60 @@ export type InactiveModsPanelProps = RowProps & {
   rows: InactiveRenderRow[];
   selectedInactiveTagIdentities: ModIdentityDto[];
   selectedActiveTagIdentities: ModIdentityDto[];
-  filters: ComponentProps<typeof InactivePanelActions>;
+  filters: Omit<ComponentProps<typeof InactivePanelActions>, 'navigation'>;
+  mode: SearchMode;
+  onModeChange: (mode: SearchMode) => void;
 };
 
-export function InactiveModsPanel({ rows, filters, ...rowProps }: InactiveModsPanelProps) {
+export function InactiveModsPanel({
+  rows,
+  filters,
+  mode,
+  onModeChange,
+  ...rowProps
+}: InactiveModsPanelProps) {
   const { t } = useTranslation();
+  const search = useListSearch(rows, filters.search, mode);
   return (
     <DroppablePanel
       id={INACTIVE_DROP_ID}
       title={t('order.unintroducedTitle')}
       count={rows.length}
-      actions={<InactivePanelActions {...filters} />}
+      contentRef={search.contentRef}
+      titleAction={
+        <ListSearchControls
+          mode={mode}
+          navigation={search.navigation}
+          onModeChange={(value) => {
+            search.resetCursor();
+            onModeChange(value);
+          }}
+        />
+      }
+      actions={
+        <InactivePanelActions
+          {...filters}
+          onSearchChange={(value) => {
+            search.resetCursor();
+            filters.onSearchChange(value);
+          }}
+          navigation={search.navigation}
+        />
+      }
     >
       {rows.map((row) => (
-        <InactivePanelRow key={row.id} row={row} {...rowProps} />
+        <InactivePanelRow key={row.id} row={row} {...rowProps} {...search.rowSearchProps(row)} />
       ))}
     </DroppablePanel>
   );
 }
 
-type InactivePanelRowProps = RowProps & {
-  row: InactiveRenderRow;
-  selectedInactiveTagIdentities: ModIdentityDto[];
-  selectedActiveTagIdentities: ModIdentityDto[];
-};
+type InactivePanelRowProps = RowProps &
+  RowSearchProps & {
+    row: InactiveRenderRow;
+    selectedInactiveTagIdentities: ModIdentityDto[];
+    selectedActiveTagIdentities: ModIdentityDto[];
+  };
 
 function InactivePanelRow(props: InactivePanelRowProps) {
   const { row } = props;
@@ -115,6 +147,8 @@ function CatalogInactivePanelRow({
       diagnosticNavigation={props.diagnosticNavigation}
       mod={row.mod}
       label={displayName(row.mod, props.aliases)}
+      searchState={props.searchState}
+      searchPosition={props.searchPosition}
       tagDefs={props.tagDefs}
       modTags={props.modTags}
       tagTargetIdentities={tagTargetsForIdentity(identity, selectedInactiveTagIdentities)}
@@ -148,6 +182,8 @@ function StructuredInactiveEntryPanelRow({
   return (
     <InactiveEntryRow
       row={row}
+      searchState={props.searchState}
+      searchPosition={props.searchPosition}
       diagnosticNavigation={props.diagnosticNavigation}
       aliases={props.aliases}
       tagDefs={props.tagDefs}
@@ -180,6 +216,8 @@ function StructuredInactiveChildPanelRow({
   return (
     <InactiveChildRow
       row={row}
+      searchState={props.searchState}
+      searchPosition={props.searchPosition}
       diagnosticNavigation={props.diagnosticNavigation}
       aliases={props.aliases}
       tagDefs={props.tagDefs}

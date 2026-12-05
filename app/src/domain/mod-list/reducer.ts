@@ -1,6 +1,6 @@
 import { createEntryId } from './ids';
 import { normalizePackageId } from '@/domain/mods/identity';
-import type { ModListDto, ModMetadataDto } from '@/commands';
+import type { ModListDto, ModListEntryDto, ModMetadataDto } from '@/commands';
 import { normalizeModList } from '@/domain/mod-list/normalize';
 import {
   moveEntriesAndSetActive,
@@ -13,6 +13,7 @@ import {
 import {
   addMods,
   addModsToGroup,
+  allStructuredPackages,
   createGroup,
   createGroupFromMods,
   insertSeparator,
@@ -44,19 +45,12 @@ type ActiveStateAction = Extract<
   }
 >;
 
-export function unintroducedMods(mods: ModMetadataDto[], modList: ModListDto): ModMetadataDto[] {
-  const introduced = new Set(
-    packagesUnavailableForInactiveCatalog(modList.entries).map(normalizePackageId),
-  );
+export function unintroducedMods(
+  mods: ModMetadataDto[],
+  entries: ModListEntryDto[],
+): ModMetadataDto[] {
+  const introduced = new Set(allStructuredPackages(entries).map(normalizePackageId));
   return mods.filter((mod) => !introduced.has(normalizePackageId(mod.packageId)));
-}
-
-function packagesUnavailableForInactiveCatalog(entries: ModListDto['entries']): string[] {
-  return entries.flatMap((entry) => {
-    if (entry.kind === 'mod') return [entry.identity.packageId];
-    if (entry.kind === 'group') return entry.entries.map((child) => child.identity.packageId);
-    return [];
-  });
 }
 
 export function modListReducer(

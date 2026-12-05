@@ -1,16 +1,16 @@
 import { useCallback, useSyncExternalStore } from 'react';
-import { sameDropIndicator, type DropIndicatorState } from '@/features/order/model';
+import type { DropPreview } from '@/features/order/model';
 
-export type DropIndicatorEdge = DropIndicatorState['edge'];
+type IndicatorPreview = DropPreview & { offscreen?: boolean };
 
 export type DropIndicatorStore = {
-  getSnapshot: () => DropIndicatorState | null;
-  set: (next: DropIndicatorState | null) => void;
+  getSnapshot: () => IndicatorPreview | null;
+  set: (next: IndicatorPreview | null) => void;
   subscribe: (listener: () => void) => () => void;
 };
 
 export function createDropIndicatorStore(): DropIndicatorStore {
-  let current: DropIndicatorState | null = null;
+  let current: IndicatorPreview | null = null;
   const listeners = new Set<() => void>();
 
   return {
@@ -27,13 +27,46 @@ export function createDropIndicatorStore(): DropIndicatorStore {
   };
 }
 
-export function useDropIndicatorEdge(
-  store: DropIndicatorStore,
-  rowId: string,
-): DropIndicatorEdge | undefined {
+function sameDropIndicator(left: IndicatorPreview | null, right: IndicatorPreview | null): boolean {
+  if (left === right) return true;
+  if (left?.kind === 'line' && right?.kind === 'line') {
+    return (
+      left.rowId === right.rowId &&
+      left.edge === right.edge &&
+      left.scope === right.scope &&
+      left.offscreen === right.offscreen
+    );
+  }
+  return (
+    left?.kind === 'group' &&
+    right?.kind === 'group' &&
+    left.groupId === right.groupId &&
+    left.activateChild === right.activateChild
+  );
+}
+
+export function useRowDropIndicator(store: DropIndicatorStore, rowId: string) {
   const getRowSnapshot = useCallback(() => {
     const indicator = store.getSnapshot();
-    return indicator?.targetId === rowId ? indicator.edge : undefined;
+    return indicator?.kind === 'line' && indicator.rowId === rowId ? indicator : null;
   }, [rowId, store]);
   return useSyncExternalStore(store.subscribe, getRowSnapshot, getRowSnapshot);
+}
+
+export function useGroupDropIndicator(store: DropIndicatorStore, groupId: string): boolean {
+  const getGroupSnapshot = useCallback(() => {
+    const indicator = store.getSnapshot();
+    return indicator?.kind === 'group' && indicator.groupId === groupId;
+  }, [groupId, store]);
+  return useSyncExternalStore(store.subscribe, getGroupSnapshot, getGroupSnapshot);
+}
+
+export function useDropOverlayCue(store: DropIndicatorStore) {
+  const getCueSnapshot = useCallback(() => {
+    const indicator = store.getSnapshot();
+    if (indicator?.kind === 'group' && indicator.activateChild) return 'activate-child';
+    if (indicator?.kind === 'line' && indicator.offscreen) return indicator.edge;
+    return null;
+  }, [store]);
+  return useSyncExternalStore(store.subscribe, getCueSnapshot, getCueSnapshot);
 }

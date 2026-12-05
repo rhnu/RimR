@@ -11,6 +11,7 @@ import { DiagnosticIcon } from '@/features/order/ui/rows/diagnostic-icon';
 import { RowDropIndicator } from '@/features/order/ui/rows/drop-indicator';
 import type { ActiveEntryRowProps } from '@/features/order/ui/rows/row-types';
 import { DiagnosticRowMenu } from '../diagnostic-row-menu';
+import { ListSearchRowIndicator } from '../list-search';
 
 export const ActiveEntryRow = memo(function ActiveEntryRow({
   entry,
@@ -21,6 +22,8 @@ export const ActiveEntryRow = memo(function ActiveEntryRow({
   tagDefs,
   modTags,
   selected,
+  searchState,
+  searchPosition,
   onContextOpen,
   onWarmFileInfo,
   onDoubleClick,
@@ -41,6 +44,8 @@ export const ActiveEntryRow = memo(function ActiveEntryRow({
           ref={dragDrop.setNodeRef}
           onPointerEnter={() => onWarmFileInfo(mod?.sourceKey)}
           onDoubleClick={() => onDoubleClick(entry)}
+          data-order-drop-row={rowId}
+          data-search-current={searchState === 'current' || undefined}
           className={rowClassName(selected, dragDrop.isDragging)}
           {...dragDrop.attributes}
           {...dragDrop.listeners}
@@ -55,10 +60,12 @@ export const ActiveEntryRow = memo(function ActiveEntryRow({
               aliases={aliases}
               mod={mod}
               modByPackageId={modByPackageId}
+              searchState={searchState}
               onWarmFileInfo={onWarmFileInfo}
               onSelect={menuAndContentProps.onSelect}
             />
             <DiagnosticIcon items={diagnostics} />
+            <ListSearchRowIndicator searchState={searchState} searchPosition={searchPosition} />
           </div>
         </div>
       }

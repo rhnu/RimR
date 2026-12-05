@@ -22,8 +22,9 @@ import { TagMenuItems } from '@/components/mod/tags/tag-menu-items';
 import { colorsForIdentity, tagIdsForIdentities } from '@/domain/mods/tags';
 import { identityForMod } from '@/domain/mods/identity';
 import type { WarmFileInfo } from '@/features/order/ui/rows/row-types';
+import { ListSearchRowIndicator, ListSearchRowName, type RowSearchProps } from '../list-search';
 
-type InactiveModRowProps = {
+type InactiveModRowProps = RowSearchProps & {
   diagnostics: DiagnosticItem[];
   diagnosticNavigation: RowDiagnosticNavigation;
   mod: ModMetadataDto;
@@ -60,6 +61,8 @@ export const InactiveModRow = memo(function InactiveModRow({
   modTags,
   tagTargetIdentities,
   selected,
+  searchState,
+  searchPosition,
   onSelect,
   onContextOpen,
   onAdd,
@@ -83,6 +86,7 @@ export const InactiveModRow = memo(function InactiveModRow({
           ref={setNodeRef}
           onPointerEnter={() => onWarmFileInfo(mod.sourceKey)}
           onDoubleClick={() => canAdd && onDoubleClick(mod)}
+          data-search-current={searchState === 'current' || undefined}
           className={rowClassName(selected, isDragging)}
           {...attributes}
           {...listeners}
@@ -96,9 +100,10 @@ export const InactiveModRow = memo(function InactiveModRow({
             onFocus={() => onWarmFileInfo(mod.sourceKey, true)}
             onClick={(event) => onSelect(mod, event)}
           >
-            {label}
+            <ListSearchRowName state={searchState}>{label}</ListSearchRowName>
           </button>
           <DiagnosticIcon items={diagnostics} />
+          <ListSearchRowIndicator searchState={searchState} searchPosition={searchPosition} />
         </div>
       }
     >

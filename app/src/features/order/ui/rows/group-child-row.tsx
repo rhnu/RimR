@@ -11,6 +11,7 @@ import { RowDropIndicator } from '@/features/order/ui/rows/drop-indicator';
 import { GroupChildMenu } from '@/features/order/ui/rows/group-child-menu';
 import type { GroupChildRowProps } from '@/features/order/ui/rows/row-types';
 import { DiagnosticRowMenu } from '../diagnostic-row-menu';
+import { ListSearchRowIndicator, ListSearchRowName } from '../list-search';
 
 export const GroupChildRow = memo(function GroupChildRow({
   groupId,
@@ -21,20 +22,13 @@ export const GroupChildRow = memo(function GroupChildRow({
   modTags,
   diagnostics,
   diagnosticNavigation,
+  searchState,
+  searchPosition,
   onWarmFileInfo,
   onSelect,
   onDoubleClick,
-  onEditAlias,
-  onOpenModFolder,
-  onOpenSteamWorkshopPage,
-  onToggleModTag,
-  onCreateTag,
-  onRenameTag,
-  onSetTagColor,
-  onDeleteTag,
-  onReorderModTags,
-  onRemove,
   dropIndicatorStore,
+  ...menuActions
 }: GroupChildRowProps) {
   const rowId = childSortableId(groupId, child.id);
   const dragDrop = useDragDropNode(rowId);
@@ -48,6 +42,8 @@ export const GroupChildRow = memo(function GroupChildRow({
           ref={dragDrop.setNodeRef}
           onPointerEnter={() => onWarmFileInfo(mod?.sourceKey)}
           onDoubleClick={() => onDoubleClick(groupId, child.id)}
+          data-order-drop-row={rowId}
+          data-search-current={searchState === 'current' || undefined}
           className={rowClassName(dragDrop.isDragging)}
           {...dragDrop.attributes}
           {...dragDrop.listeners}
@@ -62,9 +58,12 @@ export const GroupChildRow = memo(function GroupChildRow({
             onFocus={() => onWarmFileInfo(mod?.sourceKey, true)}
             onClick={() => onSelect(child)}
           >
-            {labelForIdentity(child.identity, aliases, modByPackageId)}
+            <ListSearchRowName state={searchState}>
+              {labelForIdentity(child.identity, aliases, modByPackageId)}
+            </ListSearchRowName>
           </button>
           <DiagnosticIcon items={diagnostics} />
+          <ListSearchRowIndicator searchState={searchState} searchPosition={searchPosition} />
         </div>
       }
     >
@@ -75,16 +74,7 @@ export const GroupChildRow = memo(function GroupChildRow({
         childId={child.id}
         tagDefs={tagDefs}
         modTags={modTags}
-        onEditAlias={onEditAlias}
-        onOpenModFolder={onOpenModFolder}
-        onOpenSteamWorkshopPage={onOpenSteamWorkshopPage}
-        onToggleModTag={onToggleModTag}
-        onCreateTag={onCreateTag}
-        onRenameTag={onRenameTag}
-        onSetTagColor={onSetTagColor}
-        onDeleteTag={onDeleteTag}
-        onReorderModTags={onReorderModTags}
-        onRemove={onRemove}
+        {...menuActions}
       />
     </DiagnosticRowMenu>
   );
@@ -92,7 +82,7 @@ export const GroupChildRow = memo(function GroupChildRow({
 
 function rowClassName(isDragging: boolean): string {
   return cn(
-    'relative flex h-6 select-none items-center gap-2 border-b border-border px-2 pl-8 last:border-b-0',
+    'relative flex h-6 select-none items-center gap-2 border-b border-border px-2 pl-8',
     isDragging && 'opacity-40',
   );
 }

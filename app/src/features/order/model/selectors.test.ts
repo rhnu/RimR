@@ -1,19 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import type { DisplayAliasDto, ModMetadataDto, ModTagBindingDto, TagDefDto } from '@/commands';
+import type { DisplayAliasDto } from '@/commands';
 import { baseEntries, mod } from '@/domain/mod-list/test-fixtures';
 import {
   activeModEntryIds,
   buildActiveRenderRows,
-  buildInactiveRenderRows,
+  buildInactiveRows,
   canCreateActiveGroup,
   canCreateInactiveGroup,
-  filterInactiveMods,
   formatFileSize,
   pruneSelection,
   selectedDragIds,
   updateSelectionForClick,
 } from './selectors';
-import { compileSmartModSearch } from '@/domain/mod-list/smart-search';
+import { searchOrderRows } from './list-search';
+import { filteredCatalogMods, searchFor } from './selectors-test-fixtures';
 
 describe('order model selector helpers', () => {
   it('updates row selections from plain, toggle, and range clicks', () => {
@@ -85,17 +85,17 @@ describe('order model render selectors', () => {
     ];
 
     expect(
-      filterInactiveMods(inactiveMods, searchFor('ve frame', inactiveMods, aliases)).map(
+      filteredCatalogMods(inactiveMods, searchFor('ve frame', inactiveMods, aliases)).map(
         (item) => item.packageId,
       ),
     ).toEqual(['vanilla.expanded.framework']);
     expect(
-      filterInactiveMods(inactiveMods, searchFor('owl', inactiveMods, aliases)).map(
+      filteredCatalogMods(inactiveMods, searchFor('owl', inactiveMods, aliases)).map(
         (item) => item.packageId,
       ),
     ).toEqual(['owlchemist.wallutilities']);
     expect(
-      filterInactiveMods(inactiveMods, searchFor('workshop:2', inactiveMods, aliases)).map(
+      filteredCatalogMods(inactiveMods, searchFor('workshop:2', inactiveMods, aliases)).map(
         (item) => item.packageId,
       ),
     ).toEqual(['owlchemist.wallutilities']);
@@ -115,8 +115,7 @@ describe('order model invalid catalog selectors', () => {
         dataMalformed: true,
       }),
     ];
-    const rows = buildInactiveRenderRows([], invalidMods, {
-      search: searchFor('', invalidMods),
+    const rows = buildInactiveRows([], invalidMods, {
       aliases: [],
       modByPackageId: new Map(),
     });
@@ -130,8 +129,7 @@ describe('order model invalid catalog selectors', () => {
 
 describe('order model render selectors', () => {
   it('builds active render rows that keep a matching group with matching children', () => {
-    const rows = buildActiveRenderRows(baseEntries(), {
-      query: 'dep',
+    const options = {
       aliases: [],
       modByPackageId: new Map([
         ['a.core', mod('a.core', 'Core')],
@@ -139,12 +137,41 @@ describe('order model render selectors', () => {
       ]),
       modTags: [],
       tagDefs: [],
+    };
+    const rows = buildActiveRenderRows(baseEntries(), {
+      ...options,
+      query: 'dep',
+      searchMode: 'filter',
     });
 
     expect(rows.map((row) => row.id)).toEqual([
       'active:entry:group-required',
       'active:child:group-required:child-b',
     ]);
+    expect(rows.map((row) => row.search)).toEqual([
+      { position: 3, matched: false },
+      { position: 4, matched: true },
+    ]);
+
+    const highlighted = buildActiveRenderRows(baseEntries(), {
+      ...options,
+      query: 'visual',
+      searchMode: 'highlight',
+    });
+    expect(highlighted.map((row) => [row.id, row.search.position, row.search.matched])).toEqual([
+      ['active:entry:entry-a', 1, false],
+      ['active:entry:sep-1', 2, true],
+      ['active:entry:group-required', 3, false],
+      ['active:child:group-required:child-b', 4, false],
+    ]);
+
+    const cleared = buildActiveRenderRows(baseEntries(), {
+      ...options,
+      query: ' ',
+      searchMode: 'filter',
+    });
+    expect(cleared.map((row) => row.id)).toEqual(highlighted.map((row) => row.id));
+    expect(cleared.some((row) => row.search.matched)).toBe(false);
   });
 
   it('builds active render rows from active entries and active group children only', () => {
@@ -161,6 +188,7 @@ describe('order model render selectors', () => {
       ],
       {
         query: '',
+        searchMode: 'filter',
         aliases: [],
         modByPackageId: new Map([
           ['a.core', mod('a.core', 'Core')],
@@ -175,7 +203,7 @@ describe('order model render selectors', () => {
   });
 
   it('builds inactive render rows from catalog mods and structured inactive entries', () => {
-    const rows = buildInactiveRenderRows(
+    const rows = buildInactiveRows(
       [
         {
           kind: 'group',
@@ -197,7 +225,6 @@ describe('order model render selectors', () => {
           ['b.dep', mod('b.dep', 'Dependency')],
           ['c.extra', mod('c.extra', 'Extra')],
         ]),
-        search: searchFor('', []),
       },
     );
 
@@ -220,7 +247,7 @@ describe('order model render selectors', () => {
 
 describe('order model inactive render sorting', () => {
   it('renders installed top-level inactive entries in catalog sort order', () => {
-    const rows = buildInactiveRenderRows(
+    const rows = buildInactiveRows(
       [
         {
           kind: 'mod',
@@ -236,7 +263,6 @@ describe('order model inactive render sorting', () => {
           ['a.core', mod('a.core', 'Alpha')],
           ['z.core', mod('z.core', 'Zeta')],
         ]),
-        search: searchFor('', []),
       },
     );
 
@@ -247,7 +273,14 @@ describe('order model inactive render sorting', () => {
   });
 
   it('keeps inactive groups above ordinary mods and sorts both sections by modified time', () => {
-    const rows = buildInactiveRenderRows(
+    const mods = [
+      mod('a.core', 'Alpha', { modifiedAtMs: 5 }),
+      mod('b.dep', 'Beta', { modifiedAtMs: 10 }),
+      mod('c.extra', 'Charlie', { modifiedAtMs: 30 }),
+      mod('m.mid', 'Middle', { modifiedAtMs: 20 }),
+      mod('z.low', 'Low', { modifiedAtMs: 1 }),
+    ];
+    const rows = buildInactiveRows(
       [
         {
           kind: 'group',
@@ -273,17 +306,10 @@ describe('order model inactive render sorting', () => {
           ],
         },
       ],
-      [mod('m.mid', 'Middle', { modifiedAtMs: 20 }), mod('z.low', 'Low', { modifiedAtMs: 1 })],
+      mods,
       {
         aliases: [],
-        modByPackageId: new Map([
-          ['a.core', mod('a.core', 'Alpha', { modifiedAtMs: 5 })],
-          ['b.dep', mod('b.dep', 'Beta', { modifiedAtMs: 10 })],
-          ['c.extra', mod('c.extra', 'Charlie', { modifiedAtMs: 30 })],
-          ['m.mid', mod('m.mid', 'Middle', { modifiedAtMs: 20 })],
-          ['z.low', mod('z.low', 'Low', { modifiedAtMs: 1 })],
-        ]),
-        search: searchFor('', []),
+        modByPackageId: new Map(mods.map((item) => [item.packageId, item])),
         sortKey: 'modifiedAt',
         sortDirection: 'desc',
       },
@@ -299,20 +325,20 @@ describe('order model inactive render sorting', () => {
       'inactive:catalog:source:local:z.low',
       'inactive:entry:entry-missing',
     ]);
+
+    const search = searchFor('!charlie', mods);
+    const filtered = searchOrderRows(rows, search, 'filter');
+    expect(filtered.map((row) => [row.id, row.search.position, row.search.matched])).toEqual([
+      ['inactive:entry:group-hot', 1, false],
+      ['inactive:child:group-hot:child-a', 2, true],
+      ['inactive:entry:group-cold', 4, false],
+      ['inactive:child:group-cold:child-b', 5, true],
+      ['inactive:catalog:source:local:m.mid', 6, true],
+      ['inactive:catalog:source:local:z.low', 7, true],
+      ['inactive:entry:entry-missing', 8, true],
+    ]);
+    const highlighted = searchOrderRows(rows, search, 'highlight');
+    expect(highlighted.map((row) => row.id)).toEqual(rows.map((row) => row.id));
+    expect(highlighted[2].search).toEqual({ position: 3, matched: false });
   });
 });
-
-function searchFor(
-  query: string,
-  mods: ModMetadataDto[],
-  aliases: DisplayAliasDto[] = [],
-  modTags: ModTagBindingDto[] = [],
-  tagDefs: TagDefDto[] = [],
-) {
-  return compileSmartModSearch(query, {
-    aliases,
-    modByPackageId: new Map(mods.map((item) => [item.packageId, item])),
-    modTags,
-    tagDefs,
-  });
-}

@@ -163,6 +163,8 @@ function WorkspaceInactiveList({
     <InactiveModsPanel
       {...rowProps}
       rows={derived.inactiveRows}
+      mode={filters.inactiveSearchMode}
+      onModeChange={filters.setInactiveSearchMode}
       selectedCatalogKeys={selectedInactiveCatalogKeys}
       selectedInactiveTagIdentities={selectedInactiveTags}
       selectedActiveTagIdentities={selectedActiveTags}
@@ -206,6 +208,8 @@ function WorkspaceActiveList({
     <ActiveModsPanel
       {...rowProps}
       rows={derived.activeRows}
+      mode={filters.activeSearchMode}
+      onModeChange={filters.setActiveSearchMode}
       count={derived.activeCount}
       search={filters.activeSearch}
       onSearchChange={filters.setActiveSearch}

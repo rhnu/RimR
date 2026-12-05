@@ -24,6 +24,7 @@ import { TagColorBar } from '@/components/mod/tags/tag-color-bar';
 import { colorsForIdentity } from '@/domain/mods/tags';
 import type { Selection } from '@/features/order/types';
 import { cn } from '@/lib/utils';
+import { ListSearchRowIndicator, ListSearchRowName, type RowSearchProps } from './list-search';
 
 type TagRowProps = {
   diagnosticNavigation: RowDiagnosticNavigation;
@@ -55,7 +56,8 @@ type InactiveEntryRowProps = {
   onEditAlias: (identity: ModIdentityDto) => void;
   onOpenModFolder: (sourceKey: string) => void;
   onOpenSteamWorkshopPage: (sourceKey: string, target: SteamWorkshopOpenTarget) => void;
-} & TagRowProps;
+} & TagRowProps &
+  RowSearchProps;
 
 export function InactiveEntryRow({
   row,
@@ -64,6 +66,8 @@ export function InactiveEntryRow({
   tagDefs,
   modTags,
   tagTargetIdentities,
+  searchState,
+  searchPosition,
   modByPackageId,
   onWarmFileInfo,
   onSelect,
@@ -87,6 +91,7 @@ export function InactiveEntryRow({
           ref={setNodeRef}
           onPointerEnter={() => onWarmFileInfo(mod?.sourceKey)}
           onDoubleClick={() => onDoubleClick(row.entry.id)}
+          data-search-current={searchState === 'current' || undefined}
           className={inactiveRowClassName(isDragging, row.missing)}
           {...attributes}
           {...listeners}
@@ -102,11 +107,14 @@ export function InactiveEntryRow({
             onFocus={() => onWarmFileInfo(mod?.sourceKey, true)}
             onClick={(event) => onSelect(row.entry, selectionForInactiveEntry(row.entry), event)}
           >
-            {inactiveEntryLabel(row.entry, aliases, modByPackageId)}
+            <ListSearchRowName state={searchState}>
+              {inactiveEntryLabel(row.entry, aliases, modByPackageId)}
+            </ListSearchRowName>
             {row.missing ? (
               <span className="ml-2 text-xs text-destructive">{t('order.missing')}</span>
             ) : null}
           </button>
+          <ListSearchRowIndicator searchState={searchState} searchPosition={searchPosition} />
         </div>
       }
     >
@@ -135,7 +143,8 @@ type InactiveChildRowProps = {
   onEditAlias: (identity: ModIdentityDto) => void;
   onOpenModFolder: (sourceKey: string) => void;
   onOpenSteamWorkshopPage: (sourceKey: string, target: SteamWorkshopOpenTarget) => void;
-} & TagRowProps;
+} & TagRowProps &
+  RowSearchProps;
 
 export function InactiveChildRow({
   row,
@@ -143,6 +152,8 @@ export function InactiveChildRow({
   aliases,
   tagDefs,
   modTags,
+  searchState,
+  searchPosition,
   modByPackageId,
   onWarmFileInfo,
   onSelect,
@@ -170,6 +181,7 @@ export function InactiveChildRow({
           ref={setNodeRef}
           onPointerEnter={() => onWarmFileInfo(mod?.sourceKey)}
           onDoubleClick={() => onDoubleClick(row.groupId, row.child.id)}
+          data-search-current={searchState === 'current' || undefined}
           className={cn(inactiveRowClassName(isDragging, row.missing), 'h-6 pl-8')}
           {...attributes}
           {...listeners}
@@ -183,11 +195,14 @@ export function InactiveChildRow({
             onFocus={() => onWarmFileInfo(mod?.sourceKey, true)}
             onClick={() => onSelect(row.child)}
           >
-            {labelForIdentity(row.child.identity, aliases, modByPackageId)}
+            <ListSearchRowName state={searchState}>
+              {labelForIdentity(row.child.identity, aliases, modByPackageId)}
+            </ListSearchRowName>
             {row.missing ? (
               <span className="ml-2 text-xs text-destructive">{t('order.missing')}</span>
             ) : null}
           </button>
+          <ListSearchRowIndicator searchState={searchState} searchPosition={searchPosition} />
         </div>
       }
     >

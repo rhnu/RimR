@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { DisplayAliasDto, ModMetadataDto, ModTagBindingDto, TagDefDto } from '@/commands';
+import type { ModTagBindingDto, TagDefDto } from '@/commands';
+import { primaryModsByPackageId } from '@/domain/mods/catalog';
 import { baseEntries, mod } from '@/domain/mod-list/test-fixtures';
-import { buildActiveRenderRows, buildInactiveRenderRows, filterInactiveMods } from './selectors';
-import { compileSmartModSearch } from '@/domain/mod-list/smart-search';
+import { buildActiveRenderRows, buildInactiveRows } from './selectors';
+import { searchOrderRows } from './list-search';
+import { filteredCatalogMods, searchFor } from './selectors-test-fixtures';
 
 describe('order model smart search selectors', () => {
   it('filters active and inactive mods by quoted tag modifier', () => {
@@ -25,12 +27,13 @@ describe('order model smart search selectors', () => {
 
     const activeRows = buildActiveRenderRows(baseEntries(), {
       query: '#"quality of life"',
+      searchMode: 'filter',
       aliases: [],
-      modByPackageId: modMap(catalogMods),
+      modByPackageId: primaryModsByPackageId(catalogMods),
       modTags,
       tagDefs,
     });
-    const inactiveMods = filterInactiveMods(
+    const inactiveMods = filteredCatalogMods(
       [catalogMods[2]],
       searchFor('#"quality of life"', catalogMods, [], modTags, tagDefs),
     );
@@ -47,25 +50,26 @@ describe('order model smart search selectors', () => {
     ];
 
     expect(
-      filterInactiveMods(mods, searchFor('&steam', mods)).map((item) => item.packageId),
+      filteredCatalogMods(mods, searchFor('&steam', mods)).map((item) => item.packageId),
     ).toEqual(['steam.mod']);
     expect(
-      filterInactiveMods(mods, searchFor('&official', mods)).map((item) => item.packageId),
+      filteredCatalogMods(mods, searchFor('&official', mods)).map((item) => item.packageId),
     ).toEqual(['dlc.mod']);
     expect(
-      filterInactiveMods(mods, searchFor('!&steam', mods)).map((item) => item.packageId),
-    ).toEqual(['local.mod', 'dlc.mod']);
+      filteredCatalogMods(mods, searchFor('!&steam', mods)).map((item) => item.packageId),
+    ).toEqual(['dlc.mod', 'local.mod']);
   });
 
   it('shows group children when filtering active and inactive rows by group modifier', () => {
     const activeRows = buildActiveRenderRows(baseEntries(), {
       query: '@required',
+      searchMode: 'filter',
       aliases: [],
-      modByPackageId: modMap([mod('a.core', 'Core'), mod('b.dep', 'Dependency')]),
+      modByPackageId: primaryModsByPackageId([mod('a.core', 'Core'), mod('b.dep', 'Dependency')]),
       modTags: [],
       tagDefs: [],
     });
-    const inactiveRows = buildInactiveRenderRows(
+    const orderedInactiveRows = buildInactiveRows(
       [
         {
           kind: 'group',
@@ -82,10 +86,10 @@ describe('order model smart search selectors', () => {
       [],
       {
         aliases: [],
-        modByPackageId: modMap([mod('a.core', 'Core'), mod('b.dep', 'Dependency')]),
-        search: searchFor('@mixed', []),
+        modByPackageId: primaryModsByPackageId([mod('a.core', 'Core'), mod('b.dep', 'Dependency')]),
       },
     );
+    const inactiveRows = searchOrderRows(orderedInactiveRows, searchFor('@mixed', []), 'filter');
 
     expect(activeRows.map((row) => row.id)).toEqual([
       'active:entry:group-required',
@@ -109,10 +113,12 @@ describe('order model smart search selectors', () => {
     ];
 
     expect(
-      filterInactiveMods(catalogMods, searchFor('!dep', catalogMods)).map((item) => item.packageId),
+      filteredCatalogMods(catalogMods, searchFor('!dep', catalogMods)).map(
+        (item) => item.packageId,
+      ),
     ).toEqual(['a.core']);
     expect(
-      filterInactiveMods(
+      filteredCatalogMods(
         catalogMods,
         searchFor('!#quality', catalogMods, [], modTags, tagDefs),
       ).map((item) => item.packageId),
@@ -120,8 +126,9 @@ describe('order model smart search selectors', () => {
 
     const activeRows = buildActiveRenderRows(baseEntries(), {
       query: '!@required',
+      searchMode: 'filter',
       aliases: [],
-      modByPackageId: modMap(catalogMods),
+      modByPackageId: primaryModsByPackageId(catalogMods),
       modTags,
       tagDefs,
     });
@@ -129,22 +136,3 @@ describe('order model smart search selectors', () => {
     expect(activeRows.map((row) => row.id)).toEqual(['active:entry:entry-a']);
   });
 });
-
-function searchFor(
-  query: string,
-  mods: ModMetadataDto[],
-  aliases: DisplayAliasDto[] = [],
-  modTags: ModTagBindingDto[] = [],
-  tagDefs: TagDefDto[] = [],
-) {
-  return compileSmartModSearch(query, {
-    aliases,
-    modByPackageId: modMap(mods),
-    modTags,
-    tagDefs,
-  });
-}
-
-function modMap(mods: ModMetadataDto[]): Map<string, ModMetadataDto> {
-  return new Map(mods.map((item) => [item.packageId, item]));
-}

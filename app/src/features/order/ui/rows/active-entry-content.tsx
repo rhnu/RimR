@@ -4,12 +4,14 @@ import { ModTypeIcon } from '@/components/mod/mod-type-icon';
 import { labelForIdentity } from '@/domain/mods/identity';
 import type { Selection } from '@/features/order/types';
 import type { WarmFileInfo } from '@/features/order/ui/rows/row-types';
+import { ListSearchRowName, type RowSearchProps } from '../list-search';
 
 type ActiveEntryContentProps = {
   entry: ModListEntryDto;
   aliases: DisplayAliasDto[];
   mod: ModMetadataDto | undefined;
   modByPackageId: Map<string, ModMetadataDto>;
+  searchState: RowSearchProps['searchState'];
   onWarmFileInfo: WarmFileInfo;
   onSelect: (
     entry: ModListEntryDto,
@@ -33,6 +35,7 @@ function ModEntryContent({
   aliases,
   mod,
   modByPackageId,
+  searchState,
   onWarmFileInfo,
   onSelect,
 }: ActiveEntryContentProps & { entry: Extract<ModListEntryDto, { kind: 'mod' }> }) {
@@ -46,7 +49,9 @@ function ModEntryContent({
         onFocus={() => onWarmFileInfo(mod?.sourceKey, true)}
         onClick={(event) => onSelect(entry, { kind: 'mod', identity: entry.identity }, event)}
       >
-        {labelForIdentity(entry.identity, aliases, modByPackageId)}
+        <ListSearchRowName state={searchState}>
+          {labelForIdentity(entry.identity, aliases, modByPackageId)}
+        </ListSearchRowName>
       </button>
     </>
   );
@@ -54,6 +59,7 @@ function ModEntryContent({
 
 function GroupEntryContent({
   entry,
+  searchState,
   onSelect,
 }: ActiveEntryContentProps & { entry: Extract<ModListEntryDto, { kind: 'group' }> }) {
   const { t } = useTranslation();
@@ -63,7 +69,7 @@ function GroupEntryContent({
       className="h-full min-w-0 flex-1 truncate text-left text-sm font-medium"
       onClick={(event) => onSelect(entry, { kind: 'group', entryId: entry.id }, event)}
     >
-      {entry.name}
+      <ListSearchRowName state={searchState}>{entry.name}</ListSearchRowName>
       <span className="ml-2 text-xs text-muted-foreground">
         {t('order.modsCount', { count: entry.entries.length })}
       </span>
@@ -73,6 +79,7 @@ function GroupEntryContent({
 
 function SeparatorEntryContent({
   entry,
+  searchState,
   onSelect,
 }: ActiveEntryContentProps & { entry: Extract<ModListEntryDto, { kind: 'separator' }> }) {
   return (
@@ -81,7 +88,7 @@ function SeparatorEntryContent({
       className="h-full min-w-0 flex-1 truncate text-left text-sm font-semibold text-muted-foreground"
       onClick={(event) => onSelect(entry, { kind: 'separator', entryId: entry.id }, event)}
     >
-      {entry.title}
+      <ListSearchRowName state={searchState}>{entry.title}</ListSearchRowName>
     </button>
   );
 }

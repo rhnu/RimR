@@ -5,7 +5,12 @@ import type {
   ModTagBindingDto,
   TagDefDto,
 } from '@/commands';
-import { identityForMod, labelForIdentity, normalizePackageId } from '@/domain/mods/identity';
+import {
+  displayName,
+  identityForMod,
+  labelForIdentity,
+  normalizePackageId,
+} from '@/domain/mods/identity';
 import { colorsForIdentity } from '@/domain/mods/tags';
 import type { DragSource } from './drag-source';
 
@@ -33,7 +38,13 @@ export function dragOverlayForSource(
     const lead = source.mods[0] ?? source.grabbed;
     const count = Math.max(source.mods.length, 1);
     return lead
-      ? modOverlay(identityForMod(lead), count, lead.hasAssemblies, labels)
+      ? modOverlay(
+          identityForMod(lead),
+          displayName(lead, labels.aliases),
+          count,
+          lead.hasAssemblies,
+          labels,
+        )
       : { label: source.catalogKey, count };
   }
   if (source.kind === 'child') return installedModOverlay(source.child.identity, 1, labels);
@@ -51,17 +62,24 @@ function installedModOverlay(
   labels: DragOverlayLabels,
 ): DragOverlayState {
   const mod = labels.modByPackageId.get(normalizePackageId(identity.packageId));
-  return modOverlay(identity, count, mod?.hasAssemblies ?? false, labels);
+  return modOverlay(
+    identity,
+    labelForIdentity(identity, labels.aliases, labels.modByPackageId),
+    count,
+    mod?.hasAssemblies ?? false,
+    labels,
+  );
 }
 
 function modOverlay(
   identity: ModIdentityDto,
+  label: string,
   count: number,
   hasAssemblies: boolean,
-  { aliases, modByPackageId, tagDefs, modTags }: DragOverlayLabels,
+  { tagDefs, modTags }: DragOverlayLabels,
 ): DragOverlayState {
   return {
-    label: labelForIdentity(identity, aliases, modByPackageId),
+    label,
     count,
     icon: { kind: 'mod', hasAssemblies },
     colors: colorsForIdentity(modTags, tagDefs, identity),

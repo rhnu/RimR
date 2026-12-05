@@ -1,5 +1,11 @@
 import type { MouseEvent } from 'react';
-import type { DragEndEvent, DragOverEvent, DragStartEvent } from '@dnd-kit/core';
+import type {
+  CollisionDetection,
+  DragEndEvent,
+  DragMoveEvent,
+  DragOverEvent,
+  DragStartEvent,
+} from '@dnd-kit/core';
 import type {
   ActiveListLoadDto,
   CatalogSnapshotDto,
@@ -15,6 +21,7 @@ import type { ModListAction, GameSyncResult } from '@/domain/mod-list/types';
 import type { DiagnosticState } from '@/domain/diagnostics/suppression';
 import type { AvailableModSortKey, SortDirection } from '@/domain/mods/available-mods';
 import type { ActiveRenderRow, InactiveRenderRow } from '../model/selectors';
+import type { SearchMode } from '../model/list-search';
 import type { DropIndicatorStore } from '../hooks/drop-indicator-store';
 import type { DragOverlayState } from '../model/drag-overlay';
 import type { OrderDialog, Selection } from '../types';
@@ -54,8 +61,12 @@ export type OrderFilters = {
   toggleAvailableSortDirection: () => void;
   inactiveSearch: string;
   setInactiveSearch: (value: string) => void;
+  inactiveSearchMode: SearchMode;
+  setInactiveSearchMode: (mode: SearchMode) => void;
   activeSearch: string;
   setActiveSearch: (value: string) => void;
+  activeSearchMode: SearchMode;
+  setActiveSearchMode: (mode: SearchMode) => void;
 };
 export type OrderDerived = {
   mods: ModMetadataDto[];
@@ -129,9 +140,11 @@ export type OrderEditActions = {
   removeGroupChild: (groupId: string, childId: string) => void;
 };
 export type OrderDrag = {
+  collisionDetection: CollisionDetection;
   dragOverlay: DragOverlayState | null;
   dropIndicatorStore: DropIndicatorStore;
   handleDragStart: (event: DragStartEvent) => void;
+  handleDragMove: (event: DragMoveEvent) => void;
   handleDragOver: (event: DragOverEvent) => void;
   handleDragEnd: (event: DragEndEvent) => void;
   handleDragCancel: () => void;

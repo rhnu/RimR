@@ -1,12 +1,23 @@
 import type { ReactNode } from 'react';
-import { DndContext, DragOverlay, type SensorDescriptor, type SensorOptions } from '@dnd-kit/core';
-import { Layers } from 'lucide-react';
+import {
+  DndContext,
+  DragOverlay,
+  useDndContext,
+  type SensorDescriptor,
+  type SensorOptions,
+} from '@dnd-kit/core';
+import { ArrowDown, ArrowUp, CornerDownLeft, Layers } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { ModTypeIcon } from '@/components/mod/mod-type-icon';
 import type { DragOverlayState } from '@/features/order/model/drag-overlay';
 import { TagColorBar } from '@/components/mod/tags/tag-color-bar';
 import { Col, Grid, Row } from '@/components/ui/layout';
 import type { OrderDrag } from '@/features/order/workspace/workspace-types';
-import { orderCollisionDetection } from '@/features/order/workspace-constants';
+import {
+  useDropOverlayCue,
+  type DropIndicatorStore,
+} from '@/features/order/hooks/drop-indicator-store';
+import { cn } from '@/lib/utils';
 
 export function OrderWorkspaceView({
   sensors,
@@ -26,8 +37,9 @@ export function OrderWorkspaceView({
   return (
     <DndContext
       sensors={sensors}
-      collisionDetection={orderCollisionDetection}
+      collisionDetection={drag.collisionDetection}
       onDragStart={drag.handleDragStart}
+      onDragMove={drag.handleDragMove}
       onDragOver={drag.handleDragOver}
       onDragEnd={drag.handleDragEnd}
       onDragCancel={drag.handleDragCancel}
@@ -42,25 +54,68 @@ export function OrderWorkspaceView({
           {lists}
         </Grid>
       </Col>
-      <DragOverlay>
-        {drag.dragOverlay ? <OverlayContent {...drag.dragOverlay} /> : null}
+      <DragOverlay style={{ pointerEvents: 'none' }}>
+        {drag.dragOverlay ? (
+          <OverlayContent {...drag.dragOverlay} dropIndicatorStore={drag.dropIndicatorStore} />
+        ) : null}
       </DragOverlay>
       {dialog}
     </DndContext>
   );
 }
 
-function OverlayContent({ label, count, icon, colors }: DragOverlayState) {
+function OverlayContent({
+  label,
+  count,
+  icon,
+  colors,
+  dropIndicatorStore,
+}: DragOverlayState & { dropIndicatorStore: DropIndicatorStore }) {
+  const { active, windowRect } = useDndContext();
+  const bottom = active?.rect.current.translated?.bottom;
+  const above = windowRect && bottom != null && bottom + 28 > windowRect.bottom;
   return (
-    <Row className="relative border-b border-border bg-card px-2 py-1 text-sm shadow-lg select-none">
-      <TagColorBar colors={colors ?? []} />
-      {icon?.kind === 'group' ? (
-        <Layers className="size-4 shrink-0 text-muted-foreground" />
-      ) : icon?.kind === 'mod' ? (
-        <ModTypeIcon hasAssemblies={icon.hasAssemblies} />
-      ) : null}
-      <span>{label}</span>
-      {count > 1 ? <span className="ml-2 text-xs text-muted-foreground">+{count - 1}</span> : null}
-    </Row>
+    <div className="relative size-full">
+      <Row
+        className={cn(
+          'absolute left-0 w-max max-w-56 border border-border bg-card px-2 py-1 text-xs shadow-lg select-none',
+          above ? 'bottom-full mb-1' : 'top-full mt-1',
+        )}
+      >
+        <TagColorBar colors={colors ?? []} />
+        {icon?.kind === 'group' ? (
+          <Layers className="size-4 shrink-0 text-muted-foreground" />
+        ) : icon?.kind === 'mod' ? (
+          <ModTypeIcon hasAssemblies={icon.hasAssemblies} />
+        ) : null}
+        <span className="min-w-0 truncate">{label}</span>
+        {count > 1 ? <span className="shrink-0 text-muted-foreground">+{count - 1}</span> : null}
+        <OverlayCue store={dropIndicatorStore} />
+      </Row>
+    </div>
+  );
+}
+
+function OverlayCue({ store }: { store: DropIndicatorStore }) {
+  const { t } = useTranslation();
+  const cue = useDropOverlayCue(store);
+  if (!cue) return null;
+  if (cue === 'activate-child') {
+    const hint = t('order.activateChildInOriginalGroup');
+    return (
+      <CornerDownLeft className="size-3 shrink-0 text-primary" aria-label={hint}>
+        <title>{hint}</title>
+      </CornerDownLeft>
+    );
+  }
+  const direction = cue === 'before' ? t('order.dropBeforeGroup') : t('order.dropAfterGroup');
+  const Arrow = cue === 'before' ? ArrowUp : ArrowDown;
+  return (
+    <span className="flex shrink-0 text-primary" title={direction}>
+      <Layers aria-hidden className="size-3" />
+      <Arrow aria-label={direction} className="size-3">
+        <title>{direction}</title>
+      </Arrow>
+    </span>
   );
 }

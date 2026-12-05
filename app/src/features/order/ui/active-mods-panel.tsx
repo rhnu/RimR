@@ -1,4 +1,4 @@
-import type { MouseEvent } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type {
   DisplayAliasDto,
@@ -10,7 +10,6 @@ import type {
   SteamWorkshopOpenTarget,
   TagDefDto,
 } from '@/commands';
-import { FilterInput } from '@/components/ui/filter-input';
 import { DroppablePanel } from '@/features/order/ui/panels';
 import { ActiveEntryRow } from './rows/active-entry-row';
 import { GroupChildRow } from './rows/group-child-row';
@@ -18,7 +17,15 @@ import type { Selection } from '@/features/order/types';
 import type { ActiveRenderRow } from '@/features/order/model';
 import type { DiagnosticItem } from '@/domain/diagnostics/suppression';
 import type { OrderDiagnosticTarget } from '../model/diagnostic-targets';
+import type { SearchMode } from '../model/list-search';
 import type { RowDiagnosticNavigation } from './diagnostic-row-menu';
+import {
+  ListSearchControls,
+  ListSearchInput,
+  useListSearch,
+  type RowSearchProps,
+} from './list-search';
+import { GroupDropIndicator } from './rows/drop-indicator';
 import { tagTargetsForEntry } from '@/features/order/model';
 import type { DropIndicatorStore } from '@/features/order/hooks/drop-indicator-store';
 import { ACTIVE_DROP_ID } from '@/features/order/dnd-ids';
@@ -26,6 +33,8 @@ export type ActiveModsPanelProps = {
   count: number;
   search: string;
   onSearchChange: (value: string) => void;
+  mode: SearchMode;
+  onModeChange: (mode: SearchMode) => void;
   selectedTagIdentities: ModIdentityDto[];
   canCreateGroup: boolean;
   rows: ActiveRenderRow[];
@@ -67,91 +76,138 @@ export type ActiveModsPanelProps = {
 
 export function ActiveModsPanel(props: ActiveModsPanelProps) {
   const { t } = useTranslation();
+  const search = useListSearch(props.rows, props.search, props.mode);
   return (
     <DroppablePanel
       id={ACTIVE_DROP_ID}
       title={t('order.activeModListTitle')}
       count={props.count}
+      contentRef={search.contentRef}
+      highlightDrop={!search.filtering}
+      titleAction={
+        <ListSearchControls
+          mode={props.mode}
+          navigation={search.navigation}
+          onModeChange={(mode) => {
+            search.resetCursor();
+            props.onModeChange(mode);
+          }}
+        />
+      }
       actions={
-        <FilterInput
+        <ListSearchInput
           value={props.search}
-          onValueChange={props.onSearchChange}
+          onValueChange={(value) => {
+            search.resetCursor();
+            props.onSearchChange(value);
+          }}
           label={t('order.searchActive')}
-          className="h-7 px-2 text-xs shadow-none"
+          navigation={search.navigation}
         />
       }
     >
-      <ActiveRows {...props} />
+      <ActiveRows {...props} rowSearchProps={search.rowSearchProps} />
     </DroppablePanel>
   );
 }
 
-function ActiveRows(props: ActiveModsPanelProps) {
-  return (
-    <>
-      {props.rows.map((row) =>
-        row.kind === 'entry' ? (
-          <ActiveEntryRow
-            key={row.id}
-            entry={row.entry}
-            aliases={props.aliases}
-            tagDefs={props.tagDefs}
-            modTags={props.modTags}
-            tagTargetIdentities={tagTargetsForEntry(row.entry, props.selectedTagIdentities)}
-            modByPackageId={props.modByPackageId}
-            diagnostics={props.diagnosticsForTarget({ kind: 'entry', entry: row.entry })}
-            diagnosticNavigation={props.diagnosticNavigation}
-            selected={row.entry.kind === 'mod' && props.selectedEntryIds.has(row.entry.id)}
-            canCreateGroup={props.canCreateGroup}
-            dropIndicatorStore={props.dropIndicatorStore}
-            onWarmFileInfo={props.onWarmFileInfo}
-            onSelect={props.onSelectEntry}
-            onContextOpen={props.onContextOpen}
-            onRemove={props.onRemove}
-            onDoubleClick={props.onDoubleClickEntry}
-            onUngroup={props.onUngroup}
-            onCreateGroup={props.onCreateGroup}
-            onEditAlias={props.onEditAlias}
-            onAddSeparator={props.onAddSeparator}
-            onRenameGroup={props.onRenameGroup}
-            onRenameSeparator={props.onRenameSeparator}
-            onOpenModFolder={props.onOpenModFolder}
-            onOpenSteamWorkshopPage={props.onOpenSteamWorkshopPage}
-            onToggleModTag={props.onToggleModTag}
-            onCreateTag={props.onCreateTag}
-            onRenameTag={props.onRenameTag}
-            onSetTagColor={props.onSetTagColor}
-            onDeleteTag={props.onDeleteTag}
-            onReorderModTags={props.onReorderModTags}
-          />
-        ) : (
-          <GroupChildRow
-            key={row.id}
-            groupId={row.groupId}
-            child={row.child}
-            aliases={props.aliases}
-            tagDefs={props.tagDefs}
-            modTags={props.modTags}
-            modByPackageId={props.modByPackageId}
-            diagnostics={props.diagnosticsForTarget({ kind: 'mod', identity: row.child.identity })}
-            diagnosticNavigation={props.diagnosticNavigation}
-            dropIndicatorStore={props.dropIndicatorStore}
-            onWarmFileInfo={props.onWarmFileInfo}
-            onSelect={props.onSelectChild}
-            onDoubleClick={props.onDoubleClickChild}
-            onEditAlias={props.onEditAlias}
-            onOpenModFolder={props.onOpenModFolder}
-            onOpenSteamWorkshopPage={props.onOpenSteamWorkshopPage}
-            onToggleModTag={props.onToggleModTag}
-            onCreateTag={props.onCreateTag}
-            onRenameTag={props.onRenameTag}
-            onSetTagColor={props.onSetTagColor}
-            onDeleteTag={props.onDeleteTag}
-            onReorderModTags={props.onReorderModTags}
-            onRemove={props.onRemoveChild}
-          />
-        ),
-      )}
-    </>
+function ActiveRows({
+  rowSearchProps,
+  ...props
+}: ActiveModsPanelProps & { rowSearchProps: ReturnType<typeof useListSearch>['rowSearchProps'] }) {
+  const renderRow = (row: ActiveRenderRow) => renderActiveRow(row, props, rowSearchProps(row));
+  const rows: ReactNode[] = [];
+  for (let index = 0; index < props.rows.length; index++) {
+    const row = props.rows[index];
+    if (row.kind !== 'entry' || row.entry.kind !== 'group') {
+      rows.push(renderRow(row));
+      continue;
+    }
+
+    const groupRows = [renderRow(row)];
+    let child = props.rows[index + 1];
+    while (child?.kind === 'child' && child.groupId === row.entry.id) {
+      groupRows.push(renderRow(child));
+      index++;
+      child = props.rows[index + 1];
+    }
+
+    rows.push(
+      <div key={row.id} className="relative">
+        {groupRows}
+        <GroupDropIndicator groupId={row.entry.id} store={props.dropIndicatorStore} />
+      </div>,
+    );
+  }
+  return rows;
+}
+
+function renderActiveRow(
+  row: ActiveRenderRow,
+  props: ActiveModsPanelProps,
+  search: RowSearchProps,
+) {
+  return row.kind === 'entry' ? (
+    <ActiveEntryRow
+      key={row.id}
+      entry={row.entry}
+      {...search}
+      aliases={props.aliases}
+      tagDefs={props.tagDefs}
+      modTags={props.modTags}
+      tagTargetIdentities={tagTargetsForEntry(row.entry, props.selectedTagIdentities)}
+      modByPackageId={props.modByPackageId}
+      diagnostics={props.diagnosticsForTarget({ kind: 'entry', entry: row.entry })}
+      diagnosticNavigation={props.diagnosticNavigation}
+      selected={row.entry.kind === 'mod' && props.selectedEntryIds.has(row.entry.id)}
+      canCreateGroup={props.canCreateGroup}
+      dropIndicatorStore={props.dropIndicatorStore}
+      onWarmFileInfo={props.onWarmFileInfo}
+      onSelect={props.onSelectEntry}
+      onContextOpen={props.onContextOpen}
+      onRemove={props.onRemove}
+      onDoubleClick={props.onDoubleClickEntry}
+      onUngroup={props.onUngroup}
+      onCreateGroup={props.onCreateGroup}
+      onEditAlias={props.onEditAlias}
+      onAddSeparator={props.onAddSeparator}
+      onRenameGroup={props.onRenameGroup}
+      onRenameSeparator={props.onRenameSeparator}
+      onOpenModFolder={props.onOpenModFolder}
+      onOpenSteamWorkshopPage={props.onOpenSteamWorkshopPage}
+      onToggleModTag={props.onToggleModTag}
+      onCreateTag={props.onCreateTag}
+      onRenameTag={props.onRenameTag}
+      onSetTagColor={props.onSetTagColor}
+      onDeleteTag={props.onDeleteTag}
+      onReorderModTags={props.onReorderModTags}
+    />
+  ) : (
+    <GroupChildRow
+      key={row.id}
+      groupId={row.groupId}
+      child={row.child}
+      {...search}
+      aliases={props.aliases}
+      tagDefs={props.tagDefs}
+      modTags={props.modTags}
+      modByPackageId={props.modByPackageId}
+      diagnostics={props.diagnosticsForTarget({ kind: 'mod', identity: row.child.identity })}
+      diagnosticNavigation={props.diagnosticNavigation}
+      dropIndicatorStore={props.dropIndicatorStore}
+      onWarmFileInfo={props.onWarmFileInfo}
+      onSelect={props.onSelectChild}
+      onDoubleClick={props.onDoubleClickChild}
+      onEditAlias={props.onEditAlias}
+      onOpenModFolder={props.onOpenModFolder}
+      onOpenSteamWorkshopPage={props.onOpenSteamWorkshopPage}
+      onToggleModTag={props.onToggleModTag}
+      onCreateTag={props.onCreateTag}
+      onRenameTag={props.onRenameTag}
+      onSetTagColor={props.onSetTagColor}
+      onDeleteTag={props.onDeleteTag}
+      onReorderModTags={props.onReorderModTags}
+      onRemove={props.onRemoveChild}
+    />
   );
 }

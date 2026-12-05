@@ -1,62 +1,41 @@
-import { normalizePackageId } from '@/domain/mods/identity';
-import type {
-  DisplayAliasDto,
-  ModMetadataDto,
-  ModListEntryDto,
-  ModListGroupChildDto,
-} from '@/commands';
+import type { ModMetadataDto, ModListEntryDto } from '@/commands';
+import { unintroducedMods } from '@/domain/mod-list/reducer';
 import {
   childSortableId,
   entrySortableId,
   inactiveCatalogSortableId,
 } from '@/features/order/dnd-ids';
 import { catalogItemKey } from '@/domain/mods/catalog';
-import type { AvailableModSortKey, SortDirection } from '@/domain/mods/available-mods';
-import type { InactiveRenderContext, InactiveRenderRow } from './inactive-selectors-types';
+import type { InactiveRow, InactiveSortOptions } from './inactive-selectors-types';
 import { sortGroupBlocks, sortOrdinaryRows } from './inactive-sorting';
-import type { CompiledSmartSearch } from '@/domain/mod-list/smart-search';
 
-export type { InactiveRenderContext, InactiveRenderRow };
+export type { InactiveRenderRow } from './inactive-selectors-types';
 
-export type InactiveRenderOptions = {
-  search: CompiledSmartSearch;
-  aliases: DisplayAliasDto[];
-  modByPackageId: Map<string, ModMetadataDto>;
-  sortKey?: AvailableModSortKey;
-  sortDirection?: SortDirection;
-};
+type InactiveRenderOptions = Pick<InactiveSortOptions, 'aliases' | 'modByPackageId'> &
+  Partial<Pick<InactiveSortOptions, 'sortKey' | 'sortDirection'>>;
 
-export function filterInactiveMods(
-  mods: ModMetadataDto[],
-  search: CompiledSmartSearch,
-): ModMetadataDto[] {
-  if (search.isEmpty) {
-    return mods;
-  }
-  return mods.filter((mod) => search.matchesMod(mod));
-}
-
-export function buildInactiveRenderRows(
+export function buildInactiveRows(
   entries: ModListEntryDto[],
   catalogMods: ModMetadataDto[],
   options: InactiveRenderOptions,
-): InactiveRenderRow[] {
-  const ctx = inactiveRenderContext(options);
-  const structured = new Set(structuredPackageIds(entries));
-  const groupBlocks: InactiveRenderRow[][] = [];
-  const ordinaryRows: InactiveRenderRow[] = [];
+): InactiveRow[] {
+  const sortOptions = {
+    ...options,
+    sortKey: options.sortKey ?? 'name',
+    sortDirection: options.sortDirection ?? 'asc',
+  } satisfies InactiveSortOptions;
+  const groupBlocks: InactiveRow[][] = [];
+  const ordinaryRows: InactiveRow[] = [];
   for (const entry of entries) {
-    const rows = inactiveEntryRenderRows(entry, ctx);
+    const rows = inactiveEntryRenderRows(entry, options.modByPackageId);
     if (rows[0]?.kind === 'entry' && rows[0].entry.kind === 'group') {
       groupBlocks.push(rows);
     } else {
       ordinaryRows.push(...rows);
     }
   }
-  for (const mod of catalogMods) {
+  for (const mod of unintroducedMods(catalogMods, entries)) {
     const itemKey = catalogItemKey(mod);
-    if (structured.has(normalizePackageId(mod.packageId))) continue;
-    if (!ctx.search.matchesMod(mod)) continue;
     ordinaryRows.push({
       kind: 'catalog',
       id: inactiveCatalogSortableId(itemKey),
@@ -65,40 +44,28 @@ export function buildInactiveRenderRows(
       missing: false,
     });
   }
-  return [...sortGroupBlocks(groupBlocks, ctx).flat(), ...sortOrdinaryRows(ordinaryRows, ctx)];
-}
-
-function inactiveRenderContext(options: InactiveRenderOptions): InactiveRenderContext {
-  return {
-    searchOptions: {
-      aliases: options.aliases,
-      modByPackageId: options.modByPackageId,
-    },
-    search: options.search,
-    catalogPackageIds: new Set(),
-    sortKey: options.sortKey ?? 'name',
-    sortDirection: options.sortDirection ?? 'asc',
-  };
+  return [
+    ...sortGroupBlocks(groupBlocks, sortOptions).flat(),
+    ...sortOrdinaryRows(ordinaryRows, sortOptions),
+  ];
 }
 
 function inactiveEntryRenderRows(
   entry: ModListEntryDto,
-  ctx: InactiveRenderContext,
-): InactiveRenderRow[] {
+  modByPackageId: Map<string, ModMetadataDto>,
+): InactiveRow[] {
   if (entry.kind === 'separator') return [];
   if (entry.kind === 'mod') {
-    return inactiveModEntryRenderRows(entry, ctx);
+    return inactiveModEntryRenderRows(entry, modByPackageId);
   }
-  return inactiveGroupRenderRows(entry, ctx);
+  return inactiveGroupRenderRows(entry, modByPackageId);
 }
 
 function inactiveModEntryRenderRows(
   entry: Extract<ModListEntryDto, { kind: 'mod' }>,
-  ctx: InactiveRenderContext,
-): InactiveRenderRow[] {
+  modByPackageId: Map<string, ModMetadataDto>,
+): InactiveRow[] {
   if (entry.active !== false) return [];
-  const missing = !ctx.searchOptions.modByPackageId.has(entry.identity.packageId);
-  if (!ctx.search.matchesIdentity(entry.identity)) return [];
   return [
     {
       kind: 'entry',
@@ -106,16 +73,16 @@ function inactiveModEntryRenderRows(
       entry,
       entryId: entry.id,
       depth: 0,
-      missing,
+      missing: !modByPackageId.has(entry.identity.packageId),
     },
   ];
 }
 
 function inactiveGroupRenderRows(
   entry: Extract<ModListEntryDto, { kind: 'group' }>,
-  ctx: InactiveRenderContext,
-): InactiveRenderRow[] {
-  const children = inactiveGroupChildren(entry, ctx);
+  modByPackageId: Map<string, ModMetadataDto>,
+): InactiveRow[] {
+  const children = entry.entries.filter((child) => child.active === false);
   if (children.length === 0) return [];
   return [
     {
@@ -124,9 +91,7 @@ function inactiveGroupRenderRows(
       entry,
       entryId: entry.id,
       depth: 0,
-      missing: children.every(
-        (child) => !ctx.searchOptions.modByPackageId.has(child.identity.packageId),
-      ),
+      missing: children.every((child) => !modByPackageId.has(child.identity.packageId)),
     },
     ...children.map((child) => ({
       kind: 'child' as const,
@@ -135,29 +100,7 @@ function inactiveGroupRenderRows(
       child,
       parent: entry,
       depth: 1 as const,
-      missing: !ctx.searchOptions.modByPackageId.has(child.identity.packageId),
+      missing: !modByPackageId.has(child.identity.packageId),
     })),
   ];
-}
-
-function inactiveGroupChildren(
-  entry: Extract<ModListEntryDto, { kind: 'group' }>,
-  ctx: InactiveRenderContext,
-): ModListGroupChildDto[] {
-  return entry.entries.filter((child) => {
-    if (child.active !== false) return false;
-    return ctx.search.matchesIdentity(child.identity, { groupName: entry.name });
-  });
-}
-
-function structuredPackageIds(entries: ModListEntryDto[]): string[] {
-  return entries.flatMap((entry) => {
-    if (entry.kind === 'mod') {
-      return [normalizePackageId(entry.identity.packageId)];
-    }
-    if (entry.kind === 'group') {
-      return entry.entries.map((child) => normalizePackageId(child.identity.packageId));
-    }
-    return [];
-  });
 }

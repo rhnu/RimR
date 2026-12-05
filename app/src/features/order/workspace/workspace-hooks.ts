@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import { KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
+import {
+  defaultKeyboardCoordinateGetter,
+  KeyboardCode,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type KeyboardCoordinateGetter,
+} from '@dnd-kit/core';
 import { useQueryClient } from '@tanstack/react-query';
 import type { CatalogSnapshotDto, ModListDto, SteamWorkshopOpenTarget } from '@/commands';
 import { useOrderDraftStore } from '@/stores/order-draft-store';
@@ -9,6 +17,7 @@ import { queryKeys } from '@/queries/keys';
 import { buildApplyProjection, buildOrderDiff } from '@/domain/mod-list/diff';
 import { useOrderSync } from '@/features/order/hooks/use-order-sync';
 import type { OrderDialog } from '@/features/order/types';
+import type { SearchMode } from '../model/list-search';
 
 import type {
   OrderWorkspaceData,
@@ -25,6 +34,8 @@ export function useOrderFilters(): OrderFilters {
     useState<OrderFilters['availableSortDirection']>('asc');
   const [inactiveSearch, setInactiveSearch] = useState('');
   const [activeSearch, setActiveSearch] = useState('');
+  const [inactiveSearchMode, setInactiveSearchMode] = useState<SearchMode>('filter');
+  const [activeSearchMode, setActiveSearchMode] = useState<SearchMode>('filter');
   const toggleAvailableSortDirection = useCallback(() => {
     setAvailableSortDirection((direction) => (direction === 'asc' ? 'desc' : 'asc'));
   }, []);
@@ -35,15 +46,33 @@ export function useOrderFilters(): OrderFilters {
     toggleAvailableSortDirection,
     inactiveSearch,
     setInactiveSearch,
+    inactiveSearchMode,
+    setInactiveSearchMode,
     activeSearch,
     setActiveSearch,
+    activeSearchMode,
+    setActiveSearchMode,
   };
 }
 
-export function useOrderSensors() {
+// A filtered group header has three drop zones. A full keyboard step can skip one entirely.
+const filteredKeyboardCoordinates: KeyboardCoordinateGetter = (event, args) => {
+  const { currentCoordinates } = args;
+  if (event.code === KeyboardCode.Up || event.code === KeyboardCode.Down) {
+    const step = event.code === KeyboardCode.Up ? -6 : 6;
+    return { x: currentCoordinates.x, y: currentCoordinates.y + step };
+  }
+  return defaultKeyboardCoordinateGetter(event, args);
+};
+
+export function useOrderSensors(activeFilter: boolean) {
   return useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(KeyboardSensor),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: activeFilter
+        ? filteredKeyboardCoordinates
+        : defaultKeyboardCoordinateGetter,
+    }),
   );
 }
 

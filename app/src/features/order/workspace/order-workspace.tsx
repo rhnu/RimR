@@ -128,6 +128,8 @@ function useWorkspaceOrder(
     validationResult: validation.validationResult,
     inactiveSearch: filters.inactiveSearch,
     activeSearch: filters.activeSearch,
+    inactiveSearchMode: filters.inactiveSearchMode,
+    activeSearchMode: filters.activeSearchMode,
     availableSortKey: filters.availableSortKey,
     availableSortDirection: filters.availableSortDirection,
   });
@@ -140,11 +142,15 @@ function useWorkspaceOrder(
     warmSelectedPreview: preview.warmSelectedPreview,
   });
   useResetSelectionsOnModListChange(library.currentModList, selection.resetSelections);
-  const sensors = useOrderSensors();
+  const activeFilter =
+    filters.activeSearchMode === 'filter' && filters.activeSearch.trim().length > 0;
+  const sensors = useOrderSensors(activeFilter);
   const drag = useOrderDrag({
     ...settings,
     draft,
     applyDraft,
+    activeRows: derived.activeRows,
+    activeFilter,
     modByPackageId: derived.modByPackageId,
     modByCatalogKey: derived.modByCatalogKey,
     selectedInactiveCatalogKeys: selection.selectedInactiveCatalogKeys,

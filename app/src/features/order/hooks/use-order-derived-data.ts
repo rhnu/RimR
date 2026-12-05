@@ -14,21 +14,16 @@ import type {
   DiagnosticDto,
   DiagnosticSuppressionDto,
 } from '@/commands';
-import {
-  sortAvailableMods,
-  type AvailableModSortKey,
-  type SortDirection,
-} from '@/domain/mods/available-mods';
+import type { AvailableModSortKey, SortDirection } from '@/domain/mods/available-mods';
 import { deriveDiagnosticState } from '@/domain/diagnostics/suppression';
 import {
   buildActiveRenderRows,
-  buildInactiveRenderRows,
-  filterInactiveMods,
+  buildInactiveRows,
   type InactiveRenderRow,
 } from '@/features/order/model';
+import { searchOrderRows, type SearchMode } from '../model/list-search';
 import { catalogItemKey } from '@/domain/mods/catalog';
 import { compileSmartModSearch } from '@/domain/mod-list/smart-search';
-import { unintroducedMods } from '@/domain/mod-list/reducer';
 import { resolveSourceKey } from '@/domain/mods/identity';
 
 const EMPTY_ALIASES: DisplayAliasDto[] = [];
@@ -44,7 +39,9 @@ type UseOrderDerivedDataParams = {
   activeMods: string[];
   validationResult: ValidateOrderDto | null;
   inactiveSearch: string;
+  inactiveSearchMode: SearchMode;
   activeSearch: string;
+  activeSearchMode: SearchMode;
   availableSortKey: AvailableModSortKey;
   availableSortDirection: SortDirection;
 };
@@ -56,7 +53,9 @@ export function useOrderDerivedData({
   activeMods,
   validationResult,
   inactiveSearch,
+  inactiveSearchMode,
   activeSearch,
+  activeSearchMode,
   availableSortKey,
   availableSortDirection,
 }: UseOrderDerivedDataParams): OrderDerived {
@@ -77,6 +76,7 @@ export function useOrderDerivedData({
     tagDefs,
     modByPackageId,
     inactiveSearch,
+    inactiveSearchMode,
     availableSortKey,
     availableSortDirection,
   });
@@ -84,12 +84,13 @@ export function useOrderDerivedData({
     () =>
       buildActiveRenderRows(draft?.entries ?? [], {
         query: activeSearch,
+        searchMode: activeSearchMode,
         aliases,
         modByPackageId,
         modTags,
         tagDefs,
       }),
-    [activeSearch, aliases, draft?.entries, modByPackageId, modTags, tagDefs],
+    [activeSearch, activeSearchMode, aliases, draft?.entries, modByPackageId, modTags, tagDefs],
   );
   const status = useOrderStatus(
     draft,
@@ -127,6 +128,7 @@ type UseInactiveModsParams = {
   tagDefs: TagDefDto[];
   modByPackageId: Map<string, ModMetadataDto>;
   inactiveSearch: string;
+  inactiveSearchMode: SearchMode;
   availableSortKey: AvailableModSortKey;
   availableSortDirection: SortDirection;
 };
@@ -139,6 +141,7 @@ function useInactiveMods({
   tagDefs,
   modByPackageId,
   inactiveSearch,
+  inactiveSearchMode,
   availableSortKey,
   availableSortDirection,
 }: UseInactiveModsParams): {
@@ -147,7 +150,16 @@ function useInactiveMods({
   inactiveCatalogKeys: string[];
   inactiveSourceKeys: (string | null | undefined)[];
 } {
-  const inactiveMods = useMemo(() => (draft ? unintroducedMods(mods, draft) : mods), [mods, draft]);
+  const orderedRows = useMemo(
+    () =>
+      buildInactiveRows(draft?.entries ?? [], mods, {
+        aliases,
+        modByPackageId,
+        sortKey: availableSortKey,
+        sortDirection: availableSortDirection,
+      }),
+    [aliases, availableSortDirection, availableSortKey, draft?.entries, modByPackageId, mods],
+  );
   const search = useMemo(
     () =>
       compileSmartModSearch(inactiveSearch, {
@@ -158,50 +170,21 @@ function useInactiveMods({
       }),
     [aliases, inactiveSearch, modByPackageId, modTags, tagDefs],
   );
-  const filteredInactiveMods = useMemo(
-    () => filterInactiveMods(inactiveMods, search),
-    [inactiveMods, search],
-  );
-  const sortedInactiveMods = useMemo(
-    () => sortAvailableMods(filteredInactiveMods, availableSortKey, availableSortDirection),
-    [availableSortDirection, availableSortKey, filteredInactiveMods],
-  );
   const inactiveRows = useMemo(
-    () =>
-      buildInactiveRenderRows(draft?.entries ?? [], sortedInactiveMods, {
-        search,
-        aliases,
-        modByPackageId,
-        sortKey: availableSortKey,
-        sortDirection: availableSortDirection,
-      }),
-    [
-      aliases,
-      draft?.entries,
-      modByPackageId,
-      sortedInactiveMods,
-      search,
-      availableSortKey,
-      availableSortDirection,
-    ],
+    () => searchOrderRows(orderedRows, search, inactiveSearchMode),
+    [orderedRows, search, inactiveSearchMode],
   );
-  const inactiveCatalogKeys = useMemo(
-    () => sortedInactiveMods.map((candidate) => catalogItemKey(candidate)),
-    [sortedInactiveMods],
-  );
-  const inactiveSourceKeys = useMemo(
-    () => sortedInactiveMods.map((candidate) => candidate.sourceKey),
-    [sortedInactiveMods],
-  );
-  return useMemo(
-    () => ({
+  return useMemo(() => {
+    const sortedInactiveMods = inactiveRows.flatMap((row) =>
+      row.kind === 'catalog' ? [row.mod] : [],
+    );
+    return {
       sortedInactiveMods,
       inactiveRows,
-      inactiveCatalogKeys,
-      inactiveSourceKeys,
-    }),
-    [sortedInactiveMods, inactiveRows, inactiveCatalogKeys, inactiveSourceKeys],
-  );
+      inactiveCatalogKeys: sortedInactiveMods.map(catalogItemKey),
+      inactiveSourceKeys: sortedInactiveMods.map((mod) => mod.sourceKey),
+    };
+  }, [inactiveRows]);
 }
 
 function visibleModEntryIds(rows: ReturnType<typeof buildActiveRenderRows>): string[] {

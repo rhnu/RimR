@@ -5,9 +5,9 @@ import type {
   ModMetadataDto,
 } from '@/commands';
 import type { AvailableModSortKey, SortDirection } from '@/domain/mods/available-mods';
-import type { CompiledSmartSearch } from '@/domain/mod-list/smart-search';
+import type { SearchResultRow } from './list-search';
 
-export type InactiveRenderRow =
+export type InactiveRow =
   | {
       kind: 'catalog';
       id: string;
@@ -33,13 +33,11 @@ export type InactiveRenderRow =
       missing: boolean;
     };
 
-export type InactiveRenderContext = {
-  searchOptions: {
-    aliases: DisplayAliasDto[];
-    modByPackageId: Map<string, ModMetadataDto>;
-  };
-  search: CompiledSmartSearch;
-  catalogPackageIds: Set<string>;
+export type InactiveRenderRow = SearchResultRow<InactiveRow>;
+
+export type InactiveSortOptions = {
+  aliases: DisplayAliasDto[];
+  modByPackageId: Map<string, ModMetadataDto>;
   sortKey: AvailableModSortKey;
   sortDirection: SortDirection;
 };

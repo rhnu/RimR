@@ -80,7 +80,7 @@ describe('mod-list editing', () => {
       entryIds: ['entry-a', 'group-required'],
       active: false,
     });
-    expect(unintroducedMods(catalogMods, inactive).map((item) => item.packageId)).toEqual([
+    expect(unintroducedMods(catalogMods, inactive.entries).map((item) => item.packageId)).toEqual([
       'c.extra',
     ]);
   });

@@ -1,43 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { baseModList, catalogMods, mod } from '@/domain/mod-list/test-fixtures';
+import type { DropEdge } from '@/domain/mod-list/types';
 import { computeDropIntent } from './dnd';
-import {
-  resolveDragAction as resolveDrop,
-  resolveDropIndicator,
-  sameDropIndicator,
-  type DropIndicatorState,
-} from './drag-actions';
+import { resolveOrderDrop, type DropHit } from './drag-actions';
 import { resolveDragSource, type DragSelection } from './drag-source';
 import { dragOverlayForSource } from './drag-overlay';
 import { modListReducer } from '@/domain/mod-list/reducer';
 import { catalogItemKey } from '@/domain/mods/catalog';
-
-describe('sameDropIndicator', () => {
-  it('compares drop indicators by target and edge', () => {
-    expect(sameDropIndicator(null, null)).toBe(true);
-    expect(
-      sameDropIndicator(
-        { targetId: 'active:entry:entry-a', edge: 'before' },
-        { targetId: 'active:entry:entry-a', edge: 'before' },
-      ),
-    ).toBe(true);
-    expect(
-      sameDropIndicator(
-        { targetId: 'active:entry:entry-a', edge: 'before' },
-        { targetId: 'active:entry:entry-b', edge: 'before' },
-      ),
-    ).toBe(false);
-    expect(
-      sameDropIndicator(
-        { targetId: 'active:entry:entry-a', edge: 'before' },
-        { targetId: 'active:entry:entry-a', edge: 'after' },
-      ),
-    ).toBe(false);
-    expect(sameDropIndicator({ targetId: 'active:entry:entry-a', edge: 'before' }, null)).toBe(
-      false,
-    );
-  });
-});
+import { buildActiveRenderRows } from './selectors';
 
 describe('order model drag actions basics', () => {
   it('computes before, inside-group, and after drop intents from pointer position', () => {
@@ -186,16 +156,14 @@ describe('drag overlay and drop placement', () => {
       activeId: 'active:entry:sep-1',
       overId: 'active:entry:group-required',
     });
-    const source = resolveDragSource(drag.activeId, drag.modList, drag);
-    const indicator = resolveDropIndicator(
-      drag.modList,
-      source,
-      drag.overId,
-      { top: 100, height: 30 },
-      115,
-    );
-    expect(indicator?.edge).toBe('after');
-    expect(resolveDragAction({ ...drag, dropIndicator: indicator })).toEqual({
+    const placement = resolvePlacement(drag, pointerHit(drag.overId, 'inside'));
+    expect(placement?.preview).toEqual({
+      kind: 'line',
+      rowId: 'active:child:group-required:child-b',
+      edge: 'after',
+      scope: 'group',
+    });
+    expect(placement?.action).toEqual({
       type: 'moveEntries',
       entryIds: ['sep-1'],
       targetEntryId: 'group-required',
@@ -210,7 +178,6 @@ describe('drag overlay and drop placement', () => {
           activeId: 'active:entry:entry-a',
           overId: 'active:entry:group-required',
           visibleActiveEntryIds: ['entry-a'],
-          dropIndicator: { targetId: 'active:entry:sep-1', edge: 'before' },
         }),
       ),
     ).toEqual({
@@ -260,8 +227,15 @@ describe('order model inactive entry drag actions', () => {
   });
 
   it('activates inactive structured group children dropped on active', () => {
+    const modList = modListReducer(baseModList(), {
+      type: 'setGroupChildrenActive',
+      groupId: 'group-required',
+      childIds: ['child-b'],
+      active: false,
+    });
     const action = resolveDragAction(
       input({
+        modList,
         activeId: 'inactive:child:group-required:child-b',
         overId: 'active-drop',
       }),
@@ -281,12 +255,40 @@ type ResolveDragActionInput = DragSelection & {
   activeId: string;
   overId: string;
   modList: ReturnType<typeof baseModList>;
-  dropIndicator: DropIndicatorState | null;
+  dropIndicator: { targetId: string; edge: DropEdge } | null;
 };
 
 function resolveDragAction(input: ResolveDragActionInput) {
-  const { activeId, overId, modList, dropIndicator } = input;
-  return resolveDrop(modList, resolveDragSource(activeId, modList, input), overId, dropIndicator);
+  const { overId, dropIndicator } = input;
+  const hit = dropIndicator
+    ? pointerHit(overId, dropIndicator.edge)
+    : { kind: 'target' as const, targetId: overId };
+  return resolvePlacement(input, hit)?.action ?? null;
+}
+
+function pointerHit(targetId: string, edge: DropEdge): DropHit {
+  const pointerY = { before: 105, inside: 115, after: 125 }[edge];
+  return { kind: 'row', targetId, rect: { top: 100, height: 30 }, pointerY };
+}
+
+function activeRowsFor(modList: ReturnType<typeof baseModList>, query = '') {
+  return buildActiveRenderRows(modList.entries, {
+    query,
+    searchMode: 'filter',
+    aliases: [],
+    modByPackageId: new Map(catalogMods.map((item) => [item.packageId, item])),
+    modTags: [],
+    tagDefs: [],
+  });
+}
+
+function resolvePlacement(
+  input: ResolveDragActionInput,
+  hit: DropHit,
+  activeRows = activeRowsFor(input.modList),
+) {
+  const { activeId, modList } = input;
+  return resolveOrderDrop(modList, resolveDragSource(activeId, modList, input), hit, activeRows);
 }
 
 function input(overrides: Partial<ResolveDragActionInput>): ResolveDragActionInput {
