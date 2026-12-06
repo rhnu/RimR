@@ -13,11 +13,19 @@ import type { DiagnosticItem } from '@/domain/diagnostics/suppression';
 import type { RowDiagnosticNavigation } from '../diagnostic-row-menu';
 import type { RowSearchProps } from '../list-search';
 import type { Selection } from '@/features/order/types';
-import type { DropIndicatorStore } from '@/features/order/hooks/drop-indicator-store';
+import type {
+  DropIndicatorStore,
+  DropRowNeighbors,
+} from '@/features/order/hooks/drop-indicator-store';
 
 export type WarmFileInfo = (sourceKey: string | null | undefined, immediate?: boolean) => void;
 
-export type ActiveEntryRowProps = RowSearchProps & {
+type ActiveRowFeedbackProps = RowSearchProps &
+  DropRowNeighbors & {
+    dropIndicatorStore: DropIndicatorStore;
+  };
+
+export type ActiveEntryRowProps = ActiveRowFeedbackProps & {
   entry: ModListEntryDto;
   aliases: DisplayAliasDto[];
   modByPackageId: Map<string, ModMetadataDto>;
@@ -51,10 +59,9 @@ export type ActiveEntryRowProps = RowSearchProps & {
   onSetTagColor: (tagId: string, color: string | null) => void;
   onDeleteTag: (tagId: string) => void;
   onReorderModTags: (identity: ModIdentityDto, tagIds: string[]) => void;
-  dropIndicatorStore: DropIndicatorStore;
 };
 
-export type GroupChildRowProps = RowSearchProps & {
+export type GroupChildRowProps = ActiveRowFeedbackProps & {
   groupId: string;
   child: ModListGroupChildDto;
   aliases: DisplayAliasDto[];
@@ -76,5 +83,4 @@ export type GroupChildRowProps = RowSearchProps & {
   onDeleteTag: (tagId: string) => void;
   onReorderModTags: (identity: ModIdentityDto, tagIds: string[]) => void;
   onRemove: (groupId: string, childId: string) => void;
-  dropIndicatorStore: DropIndicatorStore;
 };

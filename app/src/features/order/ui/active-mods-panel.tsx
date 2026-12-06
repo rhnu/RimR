@@ -27,7 +27,10 @@ import {
 } from './list-search';
 import { GroupDropIndicator } from './rows/drop-indicator';
 import { tagTargetsForEntry } from '@/features/order/model';
-import type { DropIndicatorStore } from '@/features/order/hooks/drop-indicator-store';
+import type {
+  DropIndicatorStore,
+  DropRowNeighbors,
+} from '@/features/order/hooks/drop-indicator-store';
 import { ACTIVE_DROP_ID } from '@/features/order/dnd-ids';
 export type ActiveModsPanelProps = {
   count: number;
@@ -115,20 +118,26 @@ function ActiveRows({
   rowSearchProps,
   ...props
 }: ActiveModsPanelProps & { rowSearchProps: ReturnType<typeof useListSearch>['rowSearchProps'] }) {
-  const renderRow = (row: ActiveRenderRow) => renderActiveRow(row, props, rowSearchProps(row));
+  const renderRow = (index: number) => {
+    const row = props.rows[index];
+    return renderActiveRow(row, props, rowSearchProps(row), {
+      previousRowId: props.rows[index - 1]?.id,
+      nextRowId: props.rows[index + 1]?.id,
+    });
+  };
   const rows: ReactNode[] = [];
   for (let index = 0; index < props.rows.length; index++) {
     const row = props.rows[index];
     if (row.kind !== 'entry' || row.entry.kind !== 'group') {
-      rows.push(renderRow(row));
+      rows.push(renderRow(index));
       continue;
     }
 
-    const groupRows = [renderRow(row)];
+    const groupRows = [renderRow(index)];
     let child = props.rows[index + 1];
     while (child?.kind === 'child' && child.groupId === row.entry.id) {
-      groupRows.push(renderRow(child));
       index++;
+      groupRows.push(renderRow(index));
       child = props.rows[index + 1];
     }
 
@@ -146,12 +155,14 @@ function renderActiveRow(
   row: ActiveRenderRow,
   props: ActiveModsPanelProps,
   search: RowSearchProps,
+  neighbors: DropRowNeighbors,
 ) {
   return row.kind === 'entry' ? (
     <ActiveEntryRow
       key={row.id}
       entry={row.entry}
       {...search}
+      {...neighbors}
       aliases={props.aliases}
       tagDefs={props.tagDefs}
       modTags={props.modTags}
@@ -188,6 +199,7 @@ function renderActiveRow(
       groupId={row.groupId}
       child={row.child}
       {...search}
+      {...neighbors}
       aliases={props.aliases}
       tagDefs={props.tagDefs}
       modTags={props.modTags}

@@ -1,34 +1,47 @@
+import type { ReactNode } from 'react';
+import { Row } from '@/components/ui/layout';
 import { cn } from '@/lib/utils';
 import {
   useGroupDropIndicator,
   useRowDropIndicator,
   type DropIndicatorStore,
+  type DropRowNeighbors,
 } from '@/features/order/hooks/drop-indicator-store';
 
-export function RowDropIndicator({ rowId, store }: { rowId: string; store: DropIndicatorStore }) {
-  const indicator = useRowDropIndicator(store, rowId);
-  if (!indicator) return null;
-  const { edge, scope } = indicator;
+/** Moves the contents on either side of a gap while keeping both drop targets stationary. */
+export function DropRowContent({
+  rowId,
+  store,
+  previousRowId,
+  nextRowId,
+  className,
+  children,
+}: DropRowNeighbors & {
+  rowId: string;
+  store: DropIndicatorStore;
+  className: string;
+  children: ReactNode;
+}) {
+  const line = useRowDropIndicator(store, rowId, { previousRowId, nextRowId });
+  const anchored = line?.rowId === rowId;
+  const before = line?.edge === 'before';
+  const belowLine = anchored ? before : line?.edge === 'after';
   return (
-    <span
-      aria-hidden
-      className={cn(
-        'pointer-events-none absolute z-10 h-0.5 bg-primary',
-        edge === 'before' ? 'top-0.5' : 'bottom-0.5',
-        scope === 'group' && 'right-2 w-9',
-        scope === 'list' && 'right-2 w-5',
-        scope === 'child' && 'right-6 w-5',
+    <>
+      {line && anchored && (
+        <span
+          aria-hidden
+          className={cn(
+            'pointer-events-none absolute right-0 z-20 h-1/2 border-primary from-primary/20 to-transparent',
+            line.scope === 'child' ? 'left-8' : 'left-0',
+            before ? 'border-t-2 bg-linear-to-b' : 'border-b-2 bg-linear-to-t',
+            before && (previousRowId ? '-top-px' : 'top-0'),
+            !before && (nextRowId ? '-bottom-0.5' : '-bottom-px'),
+          )}
+        />
       )}
-    >
-      <span
-        className={cn(
-          'absolute right-0 border-x-[3px] border-x-transparent',
-          edge === 'before'
-            ? 'top-full border-t-[4px] border-t-primary'
-            : 'bottom-full border-b-[4px] border-b-primary',
-        )}
-      />
-    </span>
+      <Row className={cn(className, line && (belowLine ? 'pt-1' : 'pb-1'))}>{children}</Row>
+    </>
   );
 }
 

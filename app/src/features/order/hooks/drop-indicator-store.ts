@@ -45,11 +45,23 @@ function sameDropIndicator(left: IndicatorPreview | null, right: IndicatorPrevie
   );
 }
 
-export function useRowDropIndicator(store: DropIndicatorStore, rowId: string) {
+export type DropRowNeighbors = {
+  previousRowId?: string;
+  nextRowId?: string;
+};
+
+export function useRowDropIndicator(
+  store: DropIndicatorStore,
+  rowId: string,
+  { previousRowId, nextRowId }: DropRowNeighbors,
+) {
   const getRowSnapshot = useCallback(() => {
     const indicator = store.getSnapshot();
-    return indicator?.kind === 'line' && indicator.rowId === rowId ? indicator : null;
-  }, [rowId, store]);
+    if (indicator?.kind !== 'line') return null;
+    if (indicator.rowId === rowId) return indicator;
+    const neighbor = indicator.edge === 'before' ? nextRowId : previousRowId;
+    return indicator.rowId === neighbor ? indicator : null;
+  }, [nextRowId, previousRowId, rowId, store]);
   return useSyncExternalStore(store.subscribe, getRowSnapshot, getRowSnapshot);
 }
 

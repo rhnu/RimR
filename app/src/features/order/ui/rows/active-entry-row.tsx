@@ -8,7 +8,7 @@ import { resolveInstalledMod } from '@/domain/mods/identity';
 import { ActiveEntryContent } from '@/features/order/ui/rows/active-entry-content';
 import { ActiveEntryMenu } from '@/features/order/ui/rows/active-entry-menu';
 import { DiagnosticIcon } from '@/features/order/ui/rows/diagnostic-icon';
-import { RowDropIndicator } from '@/features/order/ui/rows/drop-indicator';
+import { DropRowContent } from '@/features/order/ui/rows/drop-indicator';
 import type { ActiveEntryRowProps } from '@/features/order/ui/rows/row-types';
 import { DiagnosticRowMenu } from '../diagnostic-row-menu';
 import { ListSearchRowIndicator } from '../list-search';
@@ -28,6 +28,8 @@ export const ActiveEntryRow = memo(function ActiveEntryRow({
   onWarmFileInfo,
   onDoubleClick,
   dropIndicatorStore,
+  previousRowId,
+  nextRowId,
   ...menuAndContentProps
 }: ActiveEntryRowProps) {
   const rowId = entrySortableId(entry.id);
@@ -50,11 +52,16 @@ export const ActiveEntryRow = memo(function ActiveEntryRow({
           {...dragDrop.attributes}
           {...dragDrop.listeners}
         >
-          <RowDropIndicator rowId={rowId} store={dropIndicatorStore} />
           {entry.kind === 'mod' && (
             <TagColorBar colors={colorsForIdentity(modTags, tagDefs, entry.identity)} />
           )}
-          <div className="flex h-7 items-center gap-2 px-2">
+          <DropRowContent
+            rowId={rowId}
+            store={dropIndicatorStore}
+            previousRowId={previousRowId}
+            nextRowId={nextRowId}
+            className="h-7 px-2"
+          >
             <ActiveEntryContent
               entry={entry}
               aliases={aliases}
@@ -66,7 +73,7 @@ export const ActiveEntryRow = memo(function ActiveEntryRow({
             />
             <DiagnosticIcon items={diagnostics} />
             <ListSearchRowIndicator searchState={searchState} searchPosition={searchPosition} />
-          </div>
+          </DropRowContent>
         </div>
       }
     >

@@ -3,8 +3,32 @@ import type { ModMetadataDto } from '@/commands';
 import { baseModList, mod } from '@/domain/mod-list/test-fixtures';
 import { catalogItemKey, primaryModsByPackageId } from '@/domain/mods/catalog';
 import { inactiveSortableIdForMod } from '@/features/order/dnd-ids';
-import { dragOverlayForSource } from './drag-overlay';
+import { dragOverlayForSource, pointerOverlayPosition } from './drag-overlay';
 import { resolveDragSource } from './drag-source';
+
+describe('pointer drag label placement', () => {
+  const viewport = { width: 640, height: 400 };
+  const label = { width: 120, height: 24 };
+
+  it.each([
+    { pointer: { x: 320, y: 200 }, position: { x: 328, y: 168 } },
+    { pointer: { x: 630, y: 200 }, position: { x: 502, y: 168 } },
+    { pointer: { x: 320, y: 2 }, position: { x: 328, y: 10 } },
+    { pointer: { x: 630, y: 2 }, position: { x: 502, y: 10 } },
+  ])('keeps the label beside the pointer at $pointer', ({ pointer, position }) => {
+    expect(pointerOverlayPosition(pointer, label, viewport)).toEqual(position);
+  });
+
+  it('uses the visible label width when deciding whether to flip', () => {
+    const pointer = { x: 530, y: 200 };
+    expect(pointerOverlayPosition(pointer, { width: 60, height: 24 }, viewport).x).toBeGreaterThan(
+      pointer.x,
+    );
+    expect(pointerOverlayPosition(pointer, label, viewport).x + label.width).toBeLessThan(
+      pointer.x,
+    );
+  });
+});
 
 describe('catalog drag overlay', () => {
   const local = mod('same.mod', 'Local copy');

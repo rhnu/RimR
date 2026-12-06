@@ -7,7 +7,7 @@ import { useDragDropNode } from '@/features/order/hooks/use-drag-drop-node';
 import { TagColorBar } from '@/components/mod/tags/tag-color-bar';
 import { colorsForIdentity } from '@/domain/mods/tags';
 import { DiagnosticIcon } from '@/features/order/ui/rows/diagnostic-icon';
-import { RowDropIndicator } from '@/features/order/ui/rows/drop-indicator';
+import { DropRowContent } from '@/features/order/ui/rows/drop-indicator';
 import { GroupChildMenu } from '@/features/order/ui/rows/group-child-menu';
 import type { GroupChildRowProps } from '@/features/order/ui/rows/row-types';
 import { DiagnosticRowMenu } from '../diagnostic-row-menu';
@@ -28,6 +28,8 @@ export const GroupChildRow = memo(function GroupChildRow({
   onSelect,
   onDoubleClick,
   dropIndicatorStore,
+  previousRowId,
+  nextRowId,
   ...menuActions
 }: GroupChildRowProps) {
   const rowId = childSortableId(groupId, child.id);
@@ -48,22 +50,29 @@ export const GroupChildRow = memo(function GroupChildRow({
           {...dragDrop.attributes}
           {...dragDrop.listeners}
         >
-          <RowDropIndicator rowId={rowId} store={dropIndicatorStore} />
           <TagColorBar colors={colorsForIdentity(modTags, tagDefs, child.identity)} />
-          <ModTypeIcon hasAssemblies={mod?.hasAssemblies ?? false} sourceKind={mod?.sourceKind} />
-          <button
-            type="button"
-            className="h-full min-w-0 flex-1 truncate text-left text-sm"
-            onPointerDown={() => onWarmFileInfo(mod?.sourceKey, true)}
-            onFocus={() => onWarmFileInfo(mod?.sourceKey, true)}
-            onClick={() => onSelect(child)}
+          <DropRowContent
+            rowId={rowId}
+            store={dropIndicatorStore}
+            previousRowId={previousRowId}
+            nextRowId={nextRowId}
+            className="h-full pr-2 pl-8"
           >
-            <ListSearchRowName state={searchState}>
-              {labelForIdentity(child.identity, aliases, modByPackageId)}
-            </ListSearchRowName>
-          </button>
-          <DiagnosticIcon items={diagnostics} />
-          <ListSearchRowIndicator searchState={searchState} searchPosition={searchPosition} />
+            <ModTypeIcon hasAssemblies={mod?.hasAssemblies ?? false} sourceKind={mod?.sourceKind} />
+            <button
+              type="button"
+              className="h-full min-w-0 flex-1 truncate text-left text-sm"
+              onPointerDown={() => onWarmFileInfo(mod?.sourceKey, true)}
+              onFocus={() => onWarmFileInfo(mod?.sourceKey, true)}
+              onClick={() => onSelect(child)}
+            >
+              <ListSearchRowName state={searchState}>
+                {labelForIdentity(child.identity, aliases, modByPackageId)}
+              </ListSearchRowName>
+            </button>
+            <DiagnosticIcon items={diagnostics} />
+            <ListSearchRowIndicator searchState={searchState} searchPosition={searchPosition} />
+          </DropRowContent>
         </div>
       }
     >
@@ -81,8 +90,5 @@ export const GroupChildRow = memo(function GroupChildRow({
 });
 
 function rowClassName(isDragging: boolean): string {
-  return cn(
-    'relative flex h-6 select-none items-center gap-2 border-b border-border px-2 pl-8',
-    isDragging && 'opacity-40',
-  );
+  return cn('relative h-6 select-none border-b border-border', isDragging && 'opacity-40');
 }

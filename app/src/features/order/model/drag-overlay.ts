@@ -28,6 +28,21 @@ export type DragOverlayLabels = {
   modTags: ModTagBindingDto[];
 };
 
+/** Places the label next to the pointer, flipping each axis independently at a window edge. */
+export function pointerOverlayPosition(
+  pointer: { x: number; y: number },
+  label: { width: number; height: number },
+  viewport: { width: number; height: number },
+) {
+  const gap = 8;
+  const right = pointer.x + gap;
+  const above = pointer.y - gap - label.height;
+  return {
+    x: right + label.width <= viewport.width ? right : Math.max(0, pointer.x - gap - label.width),
+    y: above >= 0 ? above : Math.min(pointer.y + gap, viewport.height - label.height),
+  };
+}
+
 /** Projects the same dragged rows used for the drop into display data. */
 export function dragOverlayForSource(
   source: DragSource | null,

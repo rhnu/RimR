@@ -1,4 +1,4 @@
-import type { MouseEvent } from 'react';
+import type { MouseEvent, RefCallback } from 'react';
 import type {
   CollisionDetection,
   DragEndEvent,
@@ -142,6 +142,7 @@ export type OrderEditActions = {
 export type OrderDrag = {
   collisionDetection: CollisionDetection;
   dragOverlay: DragOverlayState | null;
+  attachPointerOverlay: RefCallback<HTMLDivElement>;
   dropIndicatorStore: DropIndicatorStore;
   handleDragStart: (event: DragStartEvent) => void;
   handleDragMove: (event: DragMoveEvent) => void;

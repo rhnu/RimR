@@ -19,6 +19,7 @@ import {
 } from '../workspace-constants';
 import type { OrderDrag } from '../workspace/workspace-types';
 import { createDropIndicatorStore, type DropIndicatorStore } from './drop-indicator-store';
+import { useDragPointer, type DragPointer } from './use-drag-pointer';
 
 type OrderDragInput = DragSelection &
   DragOverlayLabels & {
@@ -38,7 +39,6 @@ type DragSession = {
   drop: ReturnType<typeof resolveOrderDrop>;
 };
 
-type PointerPosition = { id: number; x: number; y: number };
 type DropEvent = DragMoveEvent | DragOverEvent | DragEndEvent;
 
 export function useOrderDrag(input: OrderDragInput): OrderDrag {
@@ -53,7 +53,10 @@ export function useOrderDrag(input: OrderDragInput): OrderDrag {
   function refreshFilteredPreview(): void {
     if (session.current?.filtered) refreshPreview();
   }
-  const pointer = useDragPointer(refreshFilteredPreview);
+  const { pointer, attachPointerOverlay } = useDragPointer(
+    refreshFilteredPreview,
+    (id) => !session.current || session.current.pointerId === id,
+  );
   const updateAfterRowsChange = useEffectEvent(refreshFilteredPreview);
   useEffect(() => {
     updateAfterRowsChange();
@@ -105,6 +108,7 @@ export function useOrderDrag(input: OrderDragInput): OrderDrag {
 
   return {
     dragOverlay,
+    attachPointerOverlay,
     dropIndicatorStore,
     collisionDetection: activeFilter
       ? (args) => filteredOrderCollisionDetection(args, lastVisibleRowId)
@@ -117,37 +121,10 @@ export function useOrderDrag(input: OrderDragInput): OrderDrag {
   };
 }
 
-function useDragPointer(onMoveOrScroll: () => void) {
-  const pointer = useRef<PointerPosition | null>(null);
-  const refresh = useEffectEvent(onMoveOrScroll);
-  useEffect(() => {
-    function trackPointer(event: PointerEvent): void {
-      if (!event.isPrimary) return;
-      pointer.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
-      if (event.type === 'pointermove') refresh();
-    }
-    function trackScroll(): void {
-      refresh();
-    }
-    // Capture the release coordinates before the dnd-kit sensor ends the drag.
-    document.addEventListener('pointerdown', trackPointer, true);
-    document.addEventListener('pointermove', trackPointer, true);
-    document.addEventListener('pointerup', trackPointer, true);
-    document.addEventListener('scroll', trackScroll, { capture: true, passive: true });
-    return () => {
-      document.removeEventListener('pointerdown', trackPointer, true);
-      document.removeEventListener('pointermove', trackPointer, true);
-      document.removeEventListener('pointerup', trackPointer, true);
-      document.removeEventListener('scroll', trackScroll, true);
-    };
-  }, []);
-  return pointer;
-}
-
 function resolveCurrentDrop(
   started: DragSession | null,
   { draft, activeRows, activeFilter, modByCatalogKey }: OrderDragInput,
-  pointer: PointerPosition | null,
+  pointer: DragPointer | null,
   event?: DropEvent,
 ) {
   if (

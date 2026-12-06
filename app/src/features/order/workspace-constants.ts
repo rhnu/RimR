@@ -59,7 +59,7 @@ export function groupEdgeOutsideViewport(rowId: string, edge: 'before' | 'after'
   if (!row || !viewport) return false;
   const bounds = viewport.getBoundingClientRect();
   const rect = row.getBoundingClientRect();
-  const y = edge === 'before' ? rect.top + 2 : rect.bottom - 2;
+  const y = edge === 'before' ? rect.top : rect.bottom;
   return y < bounds.top || y > bounds.bottom;
 }
 

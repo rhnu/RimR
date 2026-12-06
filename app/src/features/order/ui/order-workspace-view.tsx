@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import {
   DndContext,
   DragOverlay,
@@ -54,9 +55,13 @@ export function OrderWorkspaceView({
           {lists}
         </Grid>
       </Col>
-      <DragOverlay style={{ pointerEvents: 'none' }}>
+      <DragOverlay dropAnimation={null} style={{ pointerEvents: 'none' }}>
         {drag.dragOverlay ? (
-          <OverlayContent {...drag.dragOverlay} dropIndicatorStore={drag.dropIndicatorStore} />
+          <OverlayContent
+            {...drag.dragOverlay}
+            dropIndicatorStore={drag.dropIndicatorStore}
+            attachPointerOverlay={drag.attachPointerOverlay}
+          />
         ) : null}
       </DragOverlay>
       {dialog}
@@ -70,28 +75,38 @@ function OverlayContent({
   icon,
   colors,
   dropIndicatorStore,
-}: DragOverlayState & { dropIndicatorStore: DropIndicatorStore }) {
-  const { active, windowRect } = useDndContext();
+  attachPointerOverlay,
+}: DragOverlayState & Pick<OrderDrag, 'dropIndicatorStore' | 'attachPointerOverlay'>) {
+  const { active, activatorEvent, windowRect } = useDndContext();
+  const pointerDrag = activatorEvent instanceof PointerEvent;
   const bottom = active?.rect.current.translated?.bottom;
   const above = windowRect && bottom != null && bottom + 28 > windowRect.bottom;
+  const labelElement = (
+    <Row
+      ref={pointerDrag ? attachPointerOverlay : undefined}
+      className={cn(
+        'pointer-events-none left-0 w-max max-w-56 border border-border bg-card px-2 py-1 text-xs text-card-foreground shadow-lg select-none',
+        pointerDrag
+          ? 'fixed top-0 z-[999]'
+          : cn('absolute', above ? 'bottom-full mb-1' : 'top-full mt-1'),
+      )}
+    >
+      <TagColorBar colors={colors ?? []} />
+      {icon?.kind === 'group' ? (
+        <Layers className="size-4 shrink-0 text-muted-foreground" />
+      ) : icon?.kind === 'mod' ? (
+        <ModTypeIcon hasAssemblies={icon.hasAssemblies} />
+      ) : null}
+      <span className="min-w-0 truncate">{label}</span>
+      {count > 1 ? <span className="shrink-0 text-muted-foreground">+{count - 1}</span> : null}
+      <OverlayCue store={dropIndicatorStore} />
+    </Row>
+  );
+  // dnd-kit measures this row-sized wrapper for keyboard moves and collision fallbacks.
+  // The pointer label uses viewport coordinates independently of the measured rectangle.
   return (
     <div className="relative size-full">
-      <Row
-        className={cn(
-          'absolute left-0 w-max max-w-56 border border-border bg-card px-2 py-1 text-xs shadow-lg select-none',
-          above ? 'bottom-full mb-1' : 'top-full mt-1',
-        )}
-      >
-        <TagColorBar colors={colors ?? []} />
-        {icon?.kind === 'group' ? (
-          <Layers className="size-4 shrink-0 text-muted-foreground" />
-        ) : icon?.kind === 'mod' ? (
-          <ModTypeIcon hasAssemblies={icon.hasAssemblies} />
-        ) : null}
-        <span className="min-w-0 truncate">{label}</span>
-        {count > 1 ? <span className="shrink-0 text-muted-foreground">+{count - 1}</span> : null}
-        <OverlayCue store={dropIndicatorStore} />
-      </Row>
+      {pointerDrag ? createPortal(labelElement, document.body) : labelElement}
     </div>
   );
 }
