@@ -4,6 +4,11 @@
 
 ## Unreleased
 
+## 0.5.3
+
+- Fixed Ctrl and Shift selection across the full row in the disabled list. You can select catalog mods, disabled list entries, and group members together.
+- Drag selected mods to enable them together. Group members stay in their original groups, and right-clicking a selected mod keeps the selection for applicable menu actions.
+
 ## 0.5.2
 
 - Open mod settings files from the context menu on the Order page. Choose a file if the mod has several. The action is disabled when none are available.
