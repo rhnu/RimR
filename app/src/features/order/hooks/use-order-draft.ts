@@ -15,7 +15,6 @@ export function useOrderDraft(): OrderDraftState {
   const draft = useOrderDraftStore((s) => s.draft);
   const baseline = useOrderDraftStore((s) => s.baseline);
   const hasConflict = useOrderDraftStore((s) => s.hasConflict);
-  const acceptSaved = useOrderDraftStore((s) => s.acceptSaved);
   const modListDirty = useOrderDraftStore((s) => s.isDirty);
   const applyAction = useOrderDraftStore((s) => s.applyAction);
   const replaceSavedDraftAction = useOrderDraftStore((s) => s.replaceSavedDraft);
@@ -31,20 +30,10 @@ export function useOrderDraft(): OrderDraftState {
       baseline,
       modListDirty,
       hasConflict,
-      acceptSaved,
       applyDraft,
       replaceSavedDraft,
       resetToBaseline,
     }),
-    [
-      draft,
-      baseline,
-      modListDirty,
-      hasConflict,
-      acceptSaved,
-      applyDraft,
-      replaceSavedDraft,
-      resetToBaseline,
-    ],
+    [draft, baseline, modListDirty, hasConflict, applyDraft, replaceSavedDraft, resetToBaseline],
   );
 }

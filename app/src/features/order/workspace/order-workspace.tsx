@@ -182,7 +182,7 @@ function useWorkspaceEditing(
     hasOpenDialog: hasOpenDialog || hasWorkspaceDialog,
     setDialog,
   });
-  const commands = useOrderCommands({ draft, acceptSaved: draftState.acceptSaved });
+  const commands = useOrderCommands(draft);
   const sync = useControllerSync(data, draftState, derived.mods, selection, setDialog);
   const onApply = useApplyWithDiff(data, draftState, derived, setDialog);
   const edit = useOrderEditActions({

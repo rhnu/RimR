@@ -6,13 +6,7 @@ import { useApplyModListToGame } from '@/queries/game-config';
 import { useUpdateLibrarySettings, useSaveModList, useSetCurrentModList } from '@/queries/library';
 import { upsertAlias } from '@/domain/mods/identity';
 
-export function useOrderCommands({
-  draft,
-  acceptSaved,
-}: {
-  draft: ModListDto | null;
-  acceptSaved: (submitted: ModListDto, saved: ModListDto) => void;
-}): OrderCommands {
+export function useOrderCommands(draft: ModListDto | null): OrderCommands {
   const { t } = useTranslation();
   const saveModList = useSaveModList();
   const applyModList = useApplyModListToGame();
@@ -23,8 +17,7 @@ export function useOrderCommands({
     if (!draft) return;
     void saveModList
       .mutateAsync({ modList: draft })
-      .then((modList) => {
-        acceptSaved(draft, modList);
+      .then(() => {
         toast.success(t('toast.modListSaved'));
       })
       .catch(() => undefined);

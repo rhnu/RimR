@@ -43,6 +43,7 @@ describe('draft session', () => {
     expect(accepted.draft).toEqual({ ...draft, revision: 2 });
     expect(accepted.baseline).toBe(saved);
     expect(accepted.isDirty).toBe(true);
+    expect(receiveSavedList(accepted, saved)).toBe(accepted);
   });
 
   it('ignores save responses belonging to another list or an older revision', () => {
@@ -61,6 +62,18 @@ describe('draft session', () => {
     const accepted = acknowledgeSave(state, submitted, saved);
     expect(accepted.draft).toMatchObject({ name: 'Renamed', note: 'Unsaved note', revision: 2 });
     expect(accepted.isDirty).toBe(true);
+  });
+
+  it('keeps a draft in conflict when a newer saved revision is renamed', () => {
+    const draft = list({ note: 'My changes' });
+    const state = { ...savedDraftSession(list()), draft, isDirty: true };
+    const latest = list({ revision: 2, note: 'Saved elsewhere' });
+    const saved = { ...latest, revision: 3, name: 'Renamed' };
+    const accepted = acknowledgeSave(receiveSavedList(state, latest), latest, saved);
+
+    expect(accepted.draft).toBe(draft);
+    expect(accepted.hasConflict).toBe(true);
+    expect(discardDraft(accepted).draft).toBe(saved);
   });
 
   it('initializes empty sessions and marks matching save acknowledgements clean', () => {

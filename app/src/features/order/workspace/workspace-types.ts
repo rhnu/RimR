@@ -50,7 +50,6 @@ export type OrderDraftState = {
   modListDirty: boolean;
   hasConflict: boolean;
   applyDraft: (action: ModListAction) => void;
-  acceptSaved: (submitted: ModListDto, saved: ModListDto) => void;
   replaceSavedDraft: (modList: ModListDto) => void;
   resetToBaseline: () => void;
 };

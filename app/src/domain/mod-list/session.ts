@@ -39,6 +39,8 @@ export function acknowledgeSave(
 ): DraftSession {
   if (!state.draft || state.draft.id !== submitted.id || saved.id !== submitted.id) return state;
   if (state.baseline && state.baseline.revision > saved.revision) return state;
+  // A rename of the saved list cannot rebase a draft from an older revision.
+  if (state.draft.revision !== submitted.revision) return receiveSavedList(state, saved);
   if (sameEditableList(state.draft, submitted)) return savedDraftSession(saved);
   const draft = {
     ...state.draft,

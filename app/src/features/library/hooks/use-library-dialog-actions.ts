@@ -70,15 +70,13 @@ export function useLibraryDialogActions() {
         case 'newModList':
           await createModList.mutateAsync({ name });
           break;
-        case 'renameModList': {
-          const submitted = { ...latest.currentModList, name };
-          const saved = await saveModList.mutateAsync({
-            modList: submitted,
+        case 'renameModList':
+          await saveModList.mutateAsync({
+            modList: latest.currentModList,
+            renameTo: name,
             expectedCurrentModListId: dialog.modListId,
           });
-          useOrderDraftStore.getState().acceptSaved(latest.currentModList, saved);
           break;
-        }
         case 'saveAsModList': {
           const { draft } = useOrderDraftStore.getState();
           const saved = await createModList.mutateAsync({

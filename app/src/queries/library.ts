@@ -12,9 +12,9 @@ import type {
   LibraryDto,
   LibrarySettingsDto,
   ModListDto,
-  SaveModListRequest,
   SetCurrentModListRequest,
 } from '@/commands';
+import { useOrderDraftStore } from '@/stores/order-draft-store';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 import { assertWorkspace, inWorkspace, readQuery } from './client';
 import type { QueryEnableOptions } from './catalog';
@@ -74,7 +74,10 @@ export function useUpdateLibrarySettings() {
 
 function useModListMutation<Request>(
   operation: (request: Request) => ReturnType<typeof rimrClient.saveModList>,
-  select: boolean,
+  {
+    select = false,
+    beforePublish,
+  }: { select?: boolean; beforePublish?: (request: Request, saved: ModListDto) => void },
 ) {
   const client = useQueryClient();
   const epoch = useWorkspaceStore((state) => state.epoch);
@@ -87,7 +90,9 @@ function useModListMutation<Request>(
         assertCurrentModList(client, epoch, request.expectedCurrentModListId);
         return operation(request);
       }),
-    onSuccess: async (modList: ModListDto) => {
+    onSuccess: async (modList, request) => {
+      assertWorkspace(epoch);
+      beforePublish?.(request, modList);
       client.setQueryData<LibraryDto>(queryKeys.library(epoch), (current) => {
         if (!current) return current;
         const summaries = current.modListsIndex.modLists.filter((item) => item.id !== modList.id);
@@ -110,21 +115,29 @@ function useModListMutation<Request>(
 export function useCreateModList() {
   return useModListMutation<CreateModListRequest>(
     ({ name, baseModList }) => rimrClient.createModList({ name, baseModList }),
-    true,
+    { select: true },
   );
 }
 
 export function useSaveModList() {
-  return useModListMutation<SaveModListRequest>(
-    ({ modList }) => rimrClient.saveModList({ modList }),
-    false,
+  return useModListMutation<{ modList: ModListDto; renameTo?: string }>(
+    ({ modList, renameTo }) =>
+      rimrClient.saveModList({
+        modList: renameTo === undefined ? modList : { ...modList, name: renameTo },
+      }),
+    {
+      beforePublish: ({ modList }, saved) => {
+        // The draft must recognize this save before the library publishes its new revision.
+        useOrderDraftStore.getState().acceptSaved(modList, saved);
+      },
+    },
   );
 }
 
 export function useSetCurrentModList() {
   return useModListMutation<SetCurrentModListRequest>(
     ({ modListId }) => rimrClient.setCurrentModList({ modListId }),
-    true,
+    { select: true },
   );
 }
 
