@@ -1,6 +1,6 @@
 # RimR
 
-[简体中文](README.zh.md)
+[简体中文](README.zh-CN.md)
 
 RimR is a desktop mod manager for RimWorld. Organize load orders with groups and separators, keep several named lists, and inspect dependency and compatibility diagnostics before applying an order to the game.
 

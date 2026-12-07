@@ -6,6 +6,7 @@ import { requestedTag, scopes } from './plan.mjs';
 import { assetName, sha256, verifyMagic, verifyManifests } from './artifacts.mjs';
 import { requireDraft } from './github.mjs';
 import { withMountedDmg } from './native-packages.mjs';
+import { releaseBody } from './publish.mjs';
 import { updaterManifest, verifyUpdaterSignature } from './updater.mjs';
 
 test('documentation changes avoid compilations while shared inputs force both layers', () => {
@@ -46,6 +47,7 @@ test('only a pushed version tag or an explicit retry from main requests a releas
 });
 
 test('release notes select one nonempty exact version and exclude unreleased and older changes', () => {
+  const filename = 'CHANGELOG.zh-CN.md';
   const markdown = [
     '## Unreleased',
     '- Upcoming',
@@ -56,11 +58,17 @@ test('release notes select one nonempty exact version and exclude unreleased and
     '- Preview',
     '## 1.1.0',
   ].join('\r\n\r\n');
-  assert.equal(changelogNotes('1.2.0', markdown), '- New sorting\n\n- Search fixes');
-  assert.equal(changelogNotes('1.2.0-rc.1', markdown), '- Preview');
-  assert.throws(() => changelogNotes('1.3.0', markdown), /1\.3\.0/);
-  assert.throws(() => changelogNotes('1.1.0', markdown), /Empty/);
-  assert.throws(() => changelogNotes('1.2.0', `${markdown}\n## 1.2.0\n- More`), /found 2/);
+  assert.equal(changelogNotes('1.2.0', filename, markdown), '- New sorting\n\n- Search fixes');
+  assert.equal(changelogNotes('1.2.0-rc.1', filename, markdown), '- Preview');
+  assert.throws(() => changelogNotes('1.3.0', filename, markdown), /1\.3\.0.*CHANGELOG\.zh-CN\.md/);
+  assert.throws(() => changelogNotes('1.1.0', filename, markdown), /Empty/);
+  const duplicate = `${markdown}\n## 1.2.0\n- More`;
+  assert.throws(() => changelogNotes('1.2.0', filename, duplicate), /found 2/);
+});
+
+test('GitHub release groups both translations in a section before installer signatures', () => {
+  const body = releaseBody({ en: '- Fix', 'zh-CN': '- 修复' }, []);
+  assert.match(body, /^## Changelog\n[\s\S]*- Fix\n[\s\S]*- 修复\n\n## Installer signatures$/m);
 });
 
 test('tags must exactly match the resolved Cargo version and installers must represent it', () => {
@@ -222,8 +230,12 @@ test('updater verification authenticates bytes, public key, trusted comment and 
     );
 });
 
-test('updater manifests include release notes, prereleases and stable GitHub asset names', () => {
-  const release = { version: '1.2.3-rc.1', tag: 'v1.2.3-rc.1', notes: '- Fix loading' };
+test('updater manifests include localized notes, an English default, and stable GitHub asset names', () => {
+  const release = {
+    version: '1.2.3-rc.1',
+    tag: 'v1.2.3-rc.1',
+    notesByLocale: { en: '- Fix loading', 'zh-CN': '- 修复加载' },
+  };
   const manifest = updaterManifest(release, 'owner/repo', [
     { platform: 'windows', architecture: 'x86_64', name: 'setup.exe', signature: 'windows-sig' },
     { platform: 'linux', architecture: 'x86_64', name: 'RimR.AppImage', signature: 'linux-sig' },
@@ -232,6 +244,7 @@ test('updater manifests include release notes, prereleases and stable GitHub ass
   assert.deepEqual(manifest, {
     version: '1.2.3-rc.1',
     notes: '- Fix loading',
+    notesByLocale: { en: '- Fix loading', 'zh-CN': '- 修复加载' },
     platforms: {
       'windows-x86_64': {
         signature: 'windows-sig',

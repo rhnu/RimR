@@ -21,9 +21,9 @@ macOS 发布签名沿用现有 Apple 签名凭据。Steam 辅助程序单独签�
 
 应用版本只在根 `Cargo.toml` 的 `workspace.package.version` 定义。Rust 成员继承它，Tauri 配置不再单独声明版本，前端通过 Tauri API 读取实际运行版本。不要给 private 的 Node 包添加应用版本，也不要从 tag 覆盖构建版本。
 
-开发期间，将用户可见的变化写到[更新日志](../CHANGELOG.md)的 `## Unreleased` 下。每项用一条简短的列表说明，便于在 GitHub 和应用内阅读。
+开发期间，将用户可见的变化写到[英文更新日志](../CHANGELOG.md)和[简体中文更新日志](../CHANGELOG.zh-CN.md)的 `## Unreleased` 下。每项用一条简短的列表说明，便于在 GitHub 和应用内阅读。
 
-准备发版时，将本次条目移到单独的二级标题下，例如 `## 0.5.0`，保留 `Unreleased` 供后续开发使用。标题使用完整 Cargo 版本，预发布也有独立条目，例如 `## 0.5.0-rc.1`。更新根 `Cargo.toml` 的版本后运行 `cargo update --workspace`，将更新日志、版本和 `Cargo.lock` 一起合并到 main。
+准备发版时，将两份日志的本次条目分别移到对应的二级版本标题下，例如 `## 0.5.0`，保留 `Unreleased` 供后续开发使用。标题使用完整 Cargo 版本，预发布也有独立条目，例如 `## 0.5.0-rc.1`。更新根 `Cargo.toml` 的版本后运行 `cargo update --workspace`，将更新日志、版本和 `Cargo.lock` 一起合并到 main。
 
 在需要发布的那次提交上手动创建带注释的 tag，并单独推送该 tag。例如发布 0.5.0 时执行以下命令。
 
@@ -36,7 +36,7 @@ git push origin v0.5.0
 
 推送 `v<semver>` tag 触发发布。CI 核对 tag 指向 main 历史中的提交、tag 与该提交的 Cargo 版本一致，并在构建前读取对应版本的非空更新条目。重试同一版本时，可在 CI 的手动入口选择 main 并填入已有 tag。检查、构建和读取更新日志始终使用 tag 指向的提交。
 
-GitHub Release 和应用更新清单 `latest.json` 的 `notes` 使用同一段更新条目。Release 末尾另外列出安装包签名状态，重试草稿时从同一份更新日志重新生成正文。
+GitHub Release 在 `Changelog` 下显示英文和简体中文条目，`Installer signatures` 与其同级。应用更新清单 `latest.json` 的 `notesByLocale` 提供 `en` 和 `zh-CN`，`notes` 使用英文作为兼容和缺译时的默认正文。重试草稿时从 tag 中的更新日志重新生成正文和清单。
 
 Windows x86_64 发布 NSIS 安装程序，Linux x86_64 发布 AppImage、deb 和 rpm，macOS arm64 发布 DMG 与应用更新归档。全部产物验证提交、版本、架构、类型、SHA256 及 Tauri 更新签名后才公开 Release；失败保留草稿，重试可补齐草稿，已经公开的版本拒绝覆盖。校验文件为 `SHA256SUMS`，更新清单为 `latest.json`。稳定版更新端点固定为 `https://github.com/rhnu/rimr/releases/latest/download/latest.json`；预发布不替换稳定更新源。
 

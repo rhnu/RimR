@@ -4,9 +4,10 @@ import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { updaterClient, logUpdate, updateErrorMessage } from '@/commands/updater-client';
-import { supportsUpdateInstall } from '@/domain/updates';
+import { selectUpdateNotes, supportsUpdateInstall } from '@/domain/updates';
 import { useOpenReleasesPage } from '@/queries/app';
 import { disposeUpdateCheck, useUpdateCheck } from '@/queries/updates';
+import { useLocaleStore } from '@/stores/locale';
 import { installUpdate, type UpdateOperation } from './update-installation';
 
 export type AppUpdaterState = {
@@ -64,6 +65,7 @@ function useUpdaterLifecycle(check: (automatic: boolean) => Promise<void>, deskt
 /** One controller serializes checks, downloads and installation for the entire app. */
 export function useAppUpdater(): AppUpdater {
   const { t } = useTranslation();
+  const locale = useLocaleStore((state) => state.locale);
   const client = useQueryClient();
   const query = useUpdateCheck();
   const openReleases = useOpenReleasesPage();
@@ -121,7 +123,11 @@ export function useAppUpdater(): AppUpdater {
       available: result?.update
         ? {
             version: result.update.version,
-            body: result.update.body,
+            body: selectUpdateNotes(
+              result.update.rawJson.notesByLocale,
+              locale,
+              result.update.body,
+            ),
             canInstall: supportsUpdateInstall(result.bundleType),
           }
         : null,

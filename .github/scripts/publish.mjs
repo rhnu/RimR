@@ -1,29 +1,41 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { changelogNotes, releaseInfo, reportError, run } from './common.mjs';
+import { releaseInfo, releaseNotes, reportError, run } from './common.mjs';
 import { sha256, verify } from './artifacts.mjs';
 import { api, findRelease, requireDraft, verifyTag } from './github.mjs';
+
+export function releaseBody(notesByLocale, files) {
+  const signing = `All updater signatures have been verified against the application's public key and release version.\n\nOS code-signing status (separate from updater signatures):\n${files
+    .filter((file) => file.osSignature)
+    .map((file) => `- ${file.name}: ${file.osSignature}`)
+    .join('\n')}\n`;
+  return [
+    '## Changelog',
+    '### English',
+    notesByLocale.en,
+    '### 简体中文',
+    notesByLocale['zh-CN'],
+    '## Installer signatures',
+    signing,
+  ].join('\n\n');
+}
 
 async function main() {
   if (!process.env.GH_TOKEN || !process.env.GITHUB_REPOSITORY)
     throw new Error('GitHub release credentials are required');
   const info = releaseInfo(process.env.RIMR_RELEASE_VERSION, process.env.RIMR_RELEASE_TAG);
   const sha = process.env.RIMR_RELEASE_SHA;
-  const notes = changelogNotes(info.version);
+  const notesByLocale = releaseNotes(info.version);
   const files = await verify(
     'dist-release',
-    { ...info, sha, notes },
+    { ...info, sha, notesByLocale },
     process.env.GITHUB_REPOSITORY,
   );
   await verifyTag(info.tag, sha);
   let release = await findRelease(info.tag);
   requireDraft(release, info.tag);
-  const signing = `All updater signatures have been verified against the application's public key and release version.\n\nOS code-signing status (separate from updater signatures):\n${files
-    .filter((file) => file.osSignature)
-    .map((file) => `- ${file.name}: ${file.osSignature}`)
-    .join('\n')}\n`;
-  const body = `${notes}\n\n## Installer signatures\n\n${signing}`;
+  const body = releaseBody(notesByLocale, files);
   if (!release) {
     release = await api('releases', 'POST', {
       tag_name: info.tag,

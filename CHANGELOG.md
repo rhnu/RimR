@@ -1,18 +1,21 @@
 # Changelog
 
+[简体中文](CHANGELOG.zh-CN.md)
+
 ## Unreleased
 
-- 排序页支持右键打开模组配置文件。有多份配置时可选择文件，没有配置时菜单项置灰。
-- 排序页支持右键取消一个或多个模组的 Steam 创意工坊订阅。确认框列出工坊条目，完成后逐项显示结果。
-- 工坊模组支持创建本地副本以保留当前版本。目标已有本地模组时会显示路径并跳过。
-- 本地与工坊副本共存时显示信息，同一 package ID 的多个工坊条目等冲突显示警告。同步、存档导入和应用保留显式的 `_steam` 加载标识。
+- Open mod settings files from the context menu on the Order page. Choose a file if the mod has several. The action is disabled when none are available.
+- Unsubscribe from one or more Steam Workshop mods from the context menu on the Order page. The confirmation lists the Workshop items, and the results are shown for each item.
+- Create a local copy of a Workshop mod to keep the installed version. If the destination already contains a local mod, RimR shows its path and skips the copy.
+- See an informational notice when local and Workshop copies coexist, and a warning for conflicts such as multiple Workshop items with the same package ID. Syncing, importing from a save, and applying preserve explicit `_steam` loading IDs.
+- The update dialog shows release notes in the selected interface language when available.
 
 ## 0.5.1
 
-- 在已启用列表中拖动模组时，完整插入线和目标行高亮标明放置位置，悬浮条紧贴鼠标并在窗口边缘自动换侧。
+- When dragging a mod in the enabled list, a full-width insertion line and a highlighted target row mark the drop position. The drag preview stays near the pointer and switches sides at the window edge.
 
 ## 0.5.0
 
-- 排序页的已启用和未启用列表可以分别选择过滤或高亮。过滤时可查看条目在完整列表中的行号，高亮时可用 Enter 和 Shift+Enter 跳到下一项或上一项匹配。
-- 在过滤后的已启用列表中拖放模组时，插入指示会标出目标行的上方或下方，包括分组边界处的放置位置。
-- 在应用内检查到新版时，更新弹窗会显示与 GitHub Release 相同的更新条目。
+- Choose Filter or Highlight independently for the enabled and disabled lists on the Order page. Filter mode shows row numbers from the full list. In Highlight mode, press Enter or Shift+Enter to move between matches.
+- When dragging in the filtered enabled list, the insertion indicator shows whether the mod will land above or below the target row, including at group boundaries.
+- When RimR finds an update, the update dialog shows the same release notes as GitHub Releases.

@@ -38,7 +38,11 @@ export function releaseInfo(version, tag = `v${version}`) {
 }
 
 /** Extract the version's plain Markdown list from the tagged checkout. */
-export function changelogNotes(version, markdown = readFileSync('CHANGELOG.md', 'utf8')) {
+export function changelogNotes(
+  version,
+  filename = 'CHANGELOG.md',
+  markdown = readFileSync(filename, 'utf8'),
+) {
   const sections = markdown
     .split(/^##[ \t]+/m)
     .slice(1)
@@ -46,11 +50,18 @@ export function changelogNotes(version, markdown = readFileSync('CHANGELOG.md', 
     .filter(([heading]) => heading.trimEnd() === version);
   if (sections.length !== 1)
     throw new Error(
-      `Expected one "## ${version}" section in CHANGELOG.md, found ${sections.length}`,
+      `Expected one "## ${version}" section in ${filename}, found ${sections.length}`,
     );
   const notes = sections[0].slice(1).join('\n').trim();
-  if (!notes) throw new Error(`Empty "## ${version}" section in CHANGELOG.md`);
+  if (!notes) throw new Error(`Empty "## ${version}" section in ${filename}`);
   return notes;
+}
+
+export function releaseNotes(version) {
+  return {
+    en: changelogNotes(version),
+    'zh-CN': changelogNotes(version, 'CHANGELOG.zh-CN.md'),
+  };
 }
 
 export function output(values) {

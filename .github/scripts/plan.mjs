@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
   appVersion,
@@ -8,6 +8,7 @@ import {
   loadTargets,
   output,
   releaseInfo,
+  releaseNotes,
   reportError,
 } from './common.mjs';
 import { findRelease, requireDraft, verifyTag } from './github.mjs';
@@ -84,7 +85,12 @@ export async function main() {
     }
     git('merge-base', '--is-ancestor', sha, 'refs/remotes/origin/main');
     info = releaseInfo(appVersion(), tag);
-    changelogNotes(info.version);
+    // A retry can check out a tag created before localized changelogs.
+    if (name === 'workflow_dispatch' && !existsSync('CHANGELOG.zh-CN.md')) {
+      changelogNotes(info.version);
+    } else {
+      releaseNotes(info.version);
+    }
     await verifyTag(tag, sha);
     requireDraft(await findRelease(tag), tag);
   }

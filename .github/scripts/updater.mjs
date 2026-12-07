@@ -34,7 +34,7 @@ export async function verifyUpdaterSignature(bytes, encodedSignature, encodedPub
 }
 
 /** Build the static Tauri response from the verified release asset names and signature contents. */
-export function updaterManifest({ version, tag, notes }, repository, updates) {
+export function updaterManifest({ version, tag, notesByLocale }, repository, updates) {
   if (!/^[\w-]+\/[\w.-]+$/.test(repository)) throw new Error('Invalid GitHub repository');
   const platforms = Object.fromEntries(
     updates.map(({ platform, architecture, name, signature }) => [
@@ -45,5 +45,5 @@ export function updaterManifest({ version, tag, notes }, repository, updates) {
       },
     ]),
   );
-  return { version, notes, platforms };
+  return { version, notes: notesByLocale.en, notesByLocale, platforms };
 }
