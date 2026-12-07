@@ -25,6 +25,7 @@ coverage/
 # Rust
 target/
 app/src-tauri/gen/schemas/
+app/src-tauri/binaries/
 
 # Temporary
 /temp

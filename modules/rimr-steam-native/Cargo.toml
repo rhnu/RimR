@@ -1,0 +1,11 @@
+[package]
+name = "rimr-steam-native"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+anyhow = { workspace = true }
+rimr-steam = { workspace = true }
+serde_json = { workspace = true }
+steamworks = { workspace = true, features = ["raw-bindings"] }
+thiserror = { workspace = true }

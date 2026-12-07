@@ -8,6 +8,7 @@ export function mod(
   return {
     sourceKey: `local:${packageId}`,
     sourceKind: 'local',
+    workshopFileId: null,
     packageId,
     path: `C:/RimWorld/Mods/${packageId}`,
     modifiedAtMs: 1,

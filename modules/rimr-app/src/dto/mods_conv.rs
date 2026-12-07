@@ -10,6 +10,7 @@ use rimr_core::{
     Dependency, Diagnostic, DiagnosticCode, DiagnosticSuppression, DuplicatePackageId, ModCatalog,
     ModMetadata, ModsConfig, Rules, Severity, SourceKind, ValidationReport,
 };
+use rimr_steam::workshop_file_id_from_mod_path;
 
 use super::packages;
 use crate::{ActiveLoadResult, ValidateOrderResult};
@@ -55,6 +56,11 @@ pub fn mod_metadata(metadata: &ModMetadata) -> ModMetadataDto {
     ModMetadataDto {
         source_key: path.clone(),
         source_kind: source_kind(metadata.source_kind),
+        workshop_file_id: if metadata.source_kind == SourceKind::Workshop {
+            workshop_file_id_from_mod_path(&path).map(|id| id.numeric().to_string())
+        } else {
+            None
+        },
         package_id: metadata.package_id.as_str().to_string(),
         modified_at_ms: modified_at_ms(&path),
         path,

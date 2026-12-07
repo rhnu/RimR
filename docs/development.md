@@ -13,6 +13,10 @@ pnpm tauri dev
 
 `pnpm dev` 单独启动前端开发服务器。`pnpm build` 检查并构建前端；`pnpm build:assets` 仅构建资源，供已完成类型检查的流水线使用。`pnpm build:bin` 构建本地桌面可执行文件，`pnpm bundle` 构建当前平台的安装包。
 
+桌面开发和打包入口会按目标平台构建 Steam 辅助程序，将它放在 RimR 可执行文件旁。修改辅助程序后需要重新执行 `pnpm tauri dev`。Linux 包中的辅助程序使用 gzip 压缩。Steam 操作启动时，从配置的 RimWorld 安装目录获取 Steam 运行库，在独立的临时目录中运行辅助程序。
+
+macOS 发布签名沿用现有 Apple 签名凭据。Steam 辅助程序单独签名，并获得加载游戏所带 Valve 动态库所需的权限。
+
 ## 版本与发布
 
 应用版本只在根 `Cargo.toml` 的 `workspace.package.version` 定义。Rust 成员继承它，Tauri 配置不再单独声明版本，前端通过 Tauri API 读取实际运行版本。不要给 private 的 Node 包添加应用版本，也不要从 tag 覆盖构建版本。
@@ -63,6 +67,8 @@ PR 和 main 推送按变更范围并行检查，发布 tag 运行完整检查。
 应用用例、会话管理、启动流程、当前存储和文件来源适配器集中在 `rimr-app`。`rimr-core` 保持领域、规则和 RimWorld 格式处理的纯逻辑；不要因“复用”把文件系统或宿主状态重新放回 core。
 
 `rimr-bindings` 只定义传输 DTO 并生成 TypeScript。领域类型与存储类型独立定义，在 IPC 边界转换；不要让 core 反向依赖 bindings，也不要把 DTO 直接作为仓储模型。Tauri 命令只转交应用用例并处理宿主边界，插件注册留在桌面宿主。
+
+工坊操作从[桌面命令](../app/src-tauri/src/commands/mods.rs)进入[应用用例](../modules/rimr-app/src/state/workshop.rs)，按来源解析工坊条目。[进程通信](../modules/rimr-app/src/workshop.rs)通过 [rimr-steam 协议](../modules/rimr-steam/src/native.rs)传递请求和逐项结果。[rimr-steam-native](../modules/rimr-steam-native/src/session.rs)负责登录会话、Steamworks 调用及其回调。Steam App ID 和原生运行库的生命周期限定在辅助进程内。
 
 内部错误保留类型、操作上下文和 `source` 原因链；到宿主边界才转换为稳定 IPC 错误码。最终失败由处理边界记录一次，其他层补充上下文并传播。日志由桌面入口统一初始化，应用用例使用 tracing span 关联操作；普通取消和非阻断诊断不应当作重复错误记录。
 

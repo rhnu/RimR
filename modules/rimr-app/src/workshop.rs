@@ -1,0 +1,313 @@
+use std::{collections::HashMap, path::Path, pin::pin, process::Stdio, time::Duration};
+
+use rimr_steam::{NativeEvent, NativeOutcome, NativeRequest};
+use tokio::{
+    io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
+    process::{Child, ChildStderr, ChildStdin, ChildStdout},
+    time::{Instant, timeout, timeout_at},
+};
+
+use crate::{AppError, AppErrorCode, AppResult, workshop_runtime::native_command};
+
+const RESPONSE_IDLE: Duration = Duration::from_secs(60);
+const EXIT_GRACE: Duration = Duration::from_secs(5);
+
+pub(crate) async fn unsubscribe(
+    game_dir: &Path,
+    ids: Vec<u64>,
+) -> AppResult<HashMap<u64, NativeOutcome>> {
+    let mut batch = Batch::new(ids.iter().copied());
+    let mut request = serde_json::to_vec(&NativeRequest::Unsubscribe { ids })?;
+    request.push(b'\n');
+
+    // Keep the staged helper and its runtime alive until the process has exited.
+    let mut native = native_command(game_dir)?;
+    let mut child = native
+        .command
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true)
+        .spawn()
+        .map_err(|error| {
+            steam_error("Could not start the Steam Workshop helper").with_source(error)
+        })?;
+
+    let (Some(stdin), Some(stdout), Some(stderr)) =
+        (child.stdin.take(), child.stdout.take(), child.stderr.take())
+    else {
+        kill_and_wait(&mut child).await;
+        return Err(steam_error(
+            "The Steam Workshop helper pipes are unavailable",
+        ));
+    };
+
+    let failure = {
+        let mut exchange = pin!(exchange(&mut child, stdin, stdout, &request, &mut batch));
+        let mut diagnostics = pin!(read_diagnostics(stderr));
+        tokio::select! {
+            failure = exchange.as_mut() => {
+                if timeout(EXIT_GRACE, diagnostics).await.is_err() {
+                    tracing::debug!("Steam Workshop helper stderr did not close");
+                }
+                failure
+            }
+            () = diagnostics.as_mut() => exchange.await,
+        }
+    };
+    batch.finish(failure)
+}
+
+async fn exchange(
+    child: &mut Child,
+    mut stdin: ChildStdin,
+    stdout: ChildStdout,
+    request: &[u8],
+    batch: &mut Batch,
+) -> Option<AppError> {
+    let mut reader = BufReader::new(stdout);
+    let mut line = Vec::new();
+    let result = async {
+        let write_request = async {
+            timeout(RESPONSE_IDLE, stdin.write_all(request))
+                .await
+                .map_err(|error| {
+                    steam_error("The Steam Workshop helper did not read its request")
+                        .with_source(error)
+                })?
+                .map_err(|error| {
+                    steam_error("Could not send the request to the Steam Workshop helper")
+                        .with_source(error)
+                })?;
+            drop(stdin);
+            Ok(())
+        };
+        tokio::try_join!(write_request, read_events(&mut reader, &mut line, batch))?;
+        let status = timeout(EXIT_GRACE, child.wait())
+            .await
+            .map_err(|error| {
+                steam_error("The Steam Workshop helper did not exit").with_source(error)
+            })?
+            .map_err(|error| {
+                steam_error("Could not wait for the Steam Workshop helper").with_source(error)
+            })?;
+        if !status.success() {
+            return Err(steam_error(format!(
+                "The Steam Workshop helper exited with {status}"
+            )));
+        }
+        Ok(())
+    }
+    .await;
+    let error = result.err()?;
+
+    kill_and_wait(child).await;
+    // The pipe may still contain results flushed before the helper stopped.
+    match timeout(EXIT_GRACE, read_events(&mut reader, &mut line, batch)).await {
+        Ok(Ok(())) => {},
+        Ok(Err(error)) => tracing::debug!(error = %error.report(), "Could not drain helper stdout"),
+        Err(error) => tracing::debug!(?error, "Timed out while draining helper stdout"),
+    }
+    Some(error)
+}
+
+async fn kill_and_wait(child: &mut Child) {
+    if let Err(error) = child.start_kill() {
+        tracing::warn!(?error, "Could not stop the Steam Workshop helper");
+    }
+    match timeout(EXIT_GRACE, child.wait()).await {
+        Ok(Ok(_)) => {},
+        Ok(Err(error)) => tracing::warn!(?error, "Could not reap the Steam Workshop helper"),
+        Err(error) => tracing::warn!(?error, "Timed out reaping the Steam Workshop helper"),
+    }
+}
+
+async fn read_events(
+    reader: &mut BufReader<ChildStdout>,
+    line: &mut Vec<u8>,
+    batch: &mut Batch,
+) -> AppResult<()> {
+    let mut deadline = Instant::now() + RESPONSE_IDLE;
+    loop {
+        let count = timeout_at(deadline, reader.read_until(b'\n', line))
+            .await
+            .map_err(|error| {
+                steam_error("The Steam Workshop helper stopped reporting results")
+                    .with_source(error)
+            })?
+            .map_err(|error| {
+                steam_error("Could not read the Steam Workshop helper result").with_source(error)
+            })?;
+        if let Some(event) = parse_event(line)
+            && batch.accept(event)
+        {
+            deadline = Instant::now() + RESPONSE_IDLE;
+        }
+        line.clear();
+        if count == 0 {
+            return Ok(());
+        }
+    }
+}
+
+fn parse_event(line: &[u8]) -> Option<NativeEvent> {
+    if let Ok(event) = serde_json::from_slice(line) {
+        return Some(event);
+    }
+    // Steamworks can write a diagnostic without a newline before our JSON event.
+    let marker = b"{\"type\":";
+    if let Some((offset, event)) = line
+        .windows(marker.len())
+        .enumerate()
+        .skip(1)
+        .filter(|(_, part)| *part == marker)
+        .find_map(|(offset, _)| {
+            serde_json::from_slice(&line[offset..])
+                .ok()
+                .map(|event| (offset, event))
+        })
+    {
+        log_helper_line("stdout", &line[..offset]);
+        return Some(event);
+    }
+    log_helper_line("stdout", line);
+    None
+}
+
+async fn read_diagnostics(stderr: ChildStderr) {
+    let mut reader = BufReader::new(stderr);
+    let mut line = Vec::new();
+    loop {
+        match reader.read_until(b'\n', &mut line).await {
+            Ok(0) => return,
+            Ok(_) => log_helper_line("stderr", &line),
+            Err(error) => {
+                tracing::debug!(?error, "Could not read Steam Workshop helper stderr");
+                return;
+            },
+        }
+        line.clear();
+    }
+}
+
+fn log_helper_line(stream: &'static str, line: &[u8]) {
+    let line = String::from_utf8_lossy(line);
+    let detail = line.trim_end_matches(['\r', '\n']);
+    if !detail.is_empty() {
+        tracing::debug!(stream, %detail, "Steam Workshop helper diagnostic");
+    }
+}
+
+fn steam_error(message: impl Into<String>) -> AppError {
+    AppError::new(AppErrorCode::SteamUnavailable, message)
+}
+
+#[derive(Debug)]
+enum ItemProgress {
+    Pending,
+    Started,
+    Finished(NativeOutcome),
+}
+
+struct Batch {
+    items: HashMap<u64, ItemProgress>,
+    unavailable: Option<String>,
+}
+
+impl Batch {
+    fn new(ids: impl IntoIterator<Item = u64>) -> Self {
+        Self {
+            items: ids
+                .into_iter()
+                .map(|id| (id, ItemProgress::Pending))
+                .collect(),
+            unavailable: None,
+        }
+    }
+
+    /// Return whether this line adds information to the request.
+    fn accept(&mut self, event: NativeEvent) -> bool {
+        if self.unavailable.is_some() {
+            tracing::debug!(
+                ?event,
+                "Ignored event after the Steam Workshop helper initialization failure"
+            );
+            return false;
+        }
+        let (id, progress) = match event {
+            NativeEvent::Started { id } => (id, ItemProgress::Started),
+            NativeEvent::Item { id, outcome } => (id, ItemProgress::Finished(outcome)),
+            NativeEvent::Unavailable { detail } => {
+                if self
+                    .items
+                    .values()
+                    .all(|item| matches!(item, ItemProgress::Pending))
+                {
+                    self.unavailable = Some(detail);
+                    return true;
+                }
+                tracing::debug!(%detail, "Ignored a Steam Workshop helper initialization failure after progress");
+                return false;
+            },
+        };
+        match (self.items.get_mut(&id), &progress) {
+            (Some(item @ ItemProgress::Pending), _)
+            | (Some(item @ ItemProgress::Started), ItemProgress::Finished(_)) => {
+                *item = progress;
+                true
+            },
+            _ => {
+                tracing::debug!(
+                    id,
+                    ?progress,
+                    "Ignored an unexpected Steam Workshop helper event"
+                );
+                false
+            },
+        }
+    }
+
+    fn finish(self, failure: Option<AppError>) -> AppResult<HashMap<u64, NativeOutcome>> {
+        let incomplete = self
+            .items
+            .values()
+            .any(|item| !matches!(item, ItemProgress::Finished(_)));
+        let failure = self.unavailable.map(steam_error).or(failure).or_else(|| {
+            incomplete.then(|| steam_error("The Steam Workshop helper did not report every result"))
+        });
+        let detail = match failure {
+            Some(error) => {
+                if self
+                    .items
+                    .values()
+                    .all(|item| matches!(item, ItemProgress::Pending))
+                {
+                    return Err(error);
+                }
+                let detail = error.report();
+                tracing::warn!(%detail, "Steam Workshop helper finished with an error");
+                detail
+            },
+            None => String::new(),
+        };
+        Ok(self
+            .items
+            .into_iter()
+            .map(|(id, item)| {
+                let outcome = match item {
+                    ItemProgress::Pending => NativeOutcome::Failed {
+                        detail: format!("The item was not submitted to Steam. {detail}"),
+                    },
+                    ItemProgress::Started => NativeOutcome::Unconfirmed {
+                        detail: detail.clone(),
+                    },
+                    ItemProgress::Finished(outcome) => outcome,
+                };
+                (id, outcome)
+            })
+            .collect())
+    }
+}
+
+#[cfg(test)]
+mod tests;

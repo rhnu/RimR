@@ -29,6 +29,7 @@ function mod(id: string, name: string | null): ModMetadataDto {
   return {
     sourceKey: `key.${id}`,
     sourceKind: 'local',
+    workshopFileId: null,
     packageId: id,
     path: `mods/${id}`,
     modifiedAtMs: 0,

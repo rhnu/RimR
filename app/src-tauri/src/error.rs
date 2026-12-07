@@ -57,6 +57,7 @@ pub fn dto(error: &rimr_app::error::AppError) -> rimr_bindings::error::CommandEr
         A::PathNotConfigured => CommandErrorCode::PathNotConfigured,
         A::PathInvalid => CommandErrorCode::PathInvalid,
         A::SourceIo => CommandErrorCode::SourceIo,
+        A::SteamUnavailable => CommandErrorCode::SteamUnavailable,
         A::ModsConfigInvalid => CommandErrorCode::ModsConfigInvalid,
         A::SaveGameInvalid => CommandErrorCode::SaveGameInvalid,
         A::BackupInvalid => CommandErrorCode::BackupInvalid,

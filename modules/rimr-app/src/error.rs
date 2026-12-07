@@ -14,6 +14,7 @@ pub enum AppErrorCode {
     PathNotConfigured,
     PathInvalid,
     SourceIo,
+    SteamUnavailable,
     ModsConfigInvalid,
     SaveGameInvalid,
     BackupInvalid,

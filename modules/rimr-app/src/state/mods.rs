@@ -4,7 +4,7 @@ use std::{
 };
 
 use rimr_core::{ModCatalog, ModMetadata, ModSourceKey, SourceKind};
-use rimr_steam::{WorkshopLinks, workshop_file_id_from_mod_path};
+use rimr_steam::WorkshopLinks;
 
 use super::{AppState, CanonicalSourceRoots, SessionState};
 use crate::{
@@ -24,7 +24,6 @@ use crate::{
 #[derive(Debug, Clone)]
 struct SourceMetadataIndexEntry {
     mod_path: PathBuf,
-    source_kind: SourceKind,
     mod_icon_path: Option<String>,
 }
 
@@ -307,27 +306,13 @@ impl AppState {
     /// Returns an error if session access fails or the source is missing, outside the roots, or lacks a valid Workshop identifier.
     pub fn resolve_steam_workshop_url(
         &self,
-        request: OpenSteamWorkshopPageRequest,
+        request: &OpenSteamWorkshopPageRequest,
     ) -> AppResult<String> {
         tracing::debug!(source_key = %request.source_key, target = ?request.target, "resolving Steam Workshop URL");
         let state = self.read_state()?;
-        let metadata = source_metadata_for_source_key(&state, &request.source_key)?;
-        if metadata.source_kind != SourceKind::Workshop {
-            return Err(AppError::new(
-                AppErrorCode::PathInvalid,
-                "sourceKey does not refer to a Steam Workshop mod",
-            )
-            .with_source_key(request.source_key));
-        }
+        let file_id = super::workshop::workshop_item(&state, &request.source_key)?;
         let roots = canonical_source_roots_for_state(&state)?;
-        ensure_mod_path_in_roots(&metadata.mod_path, &roots)?;
-        let file_id = workshop_file_id_from_mod_path(&metadata.mod_path).ok_or_else(|| {
-            AppError::new(
-                AppErrorCode::PathInvalid,
-                "Steam Workshop mod path does not end with a numeric Workshop file id",
-            )
-            .with_path(metadata.mod_path.clone())
-        })?;
+        ensure_mod_path_in_roots(Path::new(&request.source_key), &roots)?;
         let links = WorkshopLinks::new(file_id);
         Ok(match request.target {
             SteamWorkshopOpenTarget::SteamClient => links.steam_client_url(),
@@ -539,17 +524,23 @@ fn source_metadata_for_source_key(
     state: &SessionState,
     source_key: &str,
 ) -> AppResult<SourceMetadataIndexEntry> {
+    let metadata = catalog_source(state, source_key)?;
+    Ok(SourceMetadataIndexEntry {
+        mod_path: PathBuf::from(metadata.source_key.as_str()),
+        mod_icon_path: metadata.mod_icon_path.as_deref().map(str::to_string),
+    })
+}
+
+pub(super) fn catalog_source<'a>(
+    state: &'a SessionState,
+    source_key: &str,
+) -> AppResult<&'a ModMetadata> {
     let catalog = state
         .workspace
         .catalog()
         .ok_or_else(|| AppError::new(AppErrorCode::StateMissing, "catalog is not loaded"))?;
     catalog
         .get_by_source_key(&ModSourceKey::new(source_key))
-        .map(|metadata| SourceMetadataIndexEntry {
-            mod_path: PathBuf::from(metadata.source_key.as_str()),
-            source_kind: metadata.source_kind,
-            mod_icon_path: metadata.mod_icon_path.as_deref().map(str::to_string),
-        })
         .ok_or_else(|| {
             AppError::new(
                 AppErrorCode::PathInvalid,

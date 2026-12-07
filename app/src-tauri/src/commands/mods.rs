@@ -5,7 +5,8 @@ use rimr_app::{
         LoadModFolderSizeRequest, LoadModPreviewRequest, ModCleanupPreviewDto,
         ModCleanupPreviewRequest, ModCleanupResultDto, ModFolderSizeDto, ModPreviewDto,
         OpenConfiguredDirectoryRequest, OpenModFolderRequest, OpenSteamWorkshopPageRequest,
-        ValidateActiveOrderRequest, ValidateOrderDto,
+        UnsubscribeWorkshopItemsRequest, ValidateActiveOrderRequest, ValidateOrderDto,
+        WorkshopUnsubscribeResultDto,
     },
     state::AppState,
 };
@@ -161,12 +162,24 @@ pub fn open_steam_workshop_page(
         target = ?request.target,
         "command invoked"
     );
-    let url = state.resolve_steam_workshop_url(request)?;
+    let url = state.resolve_steam_workshop_url(&request)?;
     app.opener().open_url(&url, None::<&str>).map_err(|error| {
         crate::error::CommandError::new(crate::error::CommandErrorCode::Internal, error.to_string())
     })?;
     tracing::info!(url = %url, "Steam Workshop page opened");
     Ok(())
+}
+
+#[tauri::command]
+#[tracing::instrument(skip_all)]
+pub async fn unsubscribe_workshop_items(
+    state: State<'_, AppState>,
+    request: UnsubscribeWorkshopItemsRequest,
+) -> CommandResult<WorkshopUnsubscribeResultDto> {
+    state
+        .unsubscribe_workshop_items(request)
+        .await
+        .map_err(crate::error::from_app)
 }
 
 #[tauri::command]

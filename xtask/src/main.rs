@@ -1,3 +1,5 @@
+mod steam_helper;
+
 use std::path::PathBuf;
 
 use anyhow::{Result, anyhow};
@@ -18,6 +20,17 @@ enum Command {
         #[arg(long)]
         check: bool,
     },
+    /// Build the Steam helper and stage it as a desktop build input.
+    StageSteamHelper {
+        #[arg(long)]
+        target: String,
+        #[arg(long)]
+        output: PathBuf,
+        #[arg(long)]
+        release: bool,
+        #[arg(long)]
+        sign: bool,
+    },
 }
 
 const OUTPUT_PATH: &str = "app/src/commands/generated/types.ts";
@@ -29,6 +42,12 @@ fn main() -> Result<()> {
         .expect("xtask has workspace parent")
         .to_path_buf();
     match cli.command {
+        Command::StageSteamHelper {
+            target,
+            output,
+            release,
+            sign,
+        } => steam_helper::stage(&root, &target, &output, release, sign),
         Command::ExportBindings { check } => {
             let output_path = root.join(OUTPUT_PATH);
             let contents = format!("{}\n", rimr_bindings::generate_typescript().trim_end());

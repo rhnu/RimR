@@ -34,6 +34,7 @@ pub struct DuplicatePackageIdDto {
 pub struct ModMetadataDto {
     pub source_key: String,
     pub source_kind: SourceKindDto,
+    pub workshop_file_id: Option<String>,
     pub package_id: String,
     pub path: String,
     #[ts(type = "number")]

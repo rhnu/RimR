@@ -16,6 +16,8 @@ pub mod saves;
 mod services;
 pub mod source;
 pub mod state;
+mod workshop;
+mod workshop_runtime;
 
 pub use app::*;
 pub use error::{AppError, AppErrorCode, AppResult};

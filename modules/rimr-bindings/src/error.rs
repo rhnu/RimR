@@ -28,6 +28,7 @@ pub enum CommandErrorCode {
     PathNotConfigured,
     PathInvalid,
     SourceIo,
+    SteamUnavailable,
     ModsConfigInvalid,
     SaveGameInvalid,
     BackupInvalid,

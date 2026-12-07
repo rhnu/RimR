@@ -3,6 +3,7 @@ mod logs;
 mod mod_lists;
 mod mods;
 mod saves;
+mod workshop;
 
 pub use backups::*;
 pub use logs::*;
@@ -11,6 +12,7 @@ pub use mods::*;
 pub use saves::*;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
+pub use workshop::*;
 
 use crate::app_config::AppConfig;
 pub use crate::error::{CommandError, CommandErrorCode, CommandResult};

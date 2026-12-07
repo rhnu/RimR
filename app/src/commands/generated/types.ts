@@ -23,7 +23,7 @@ export type Platform = "windows" | "macos" | "linux";
 
 export type CommandError = { code: CommandErrorCode, message: string, path?: string | null, sourceKey?: string | null, };
 
-export type CommandErrorCode = "configReadFailed" | "configWriteFailed" | "pathAutodetectFailed" | "pathNotConfigured" | "pathInvalid" | "sourceIo" | "modsConfigInvalid" | "saveGameInvalid" | "backupInvalid" | "json" | "stateMissing" | "internal" | "conflict" | "recoveryRequired";
+export type CommandErrorCode = "configReadFailed" | "configWriteFailed" | "pathAutodetectFailed" | "pathNotConfigured" | "pathInvalid" | "sourceIo" | "steamUnavailable" | "modsConfigInvalid" | "saveGameInvalid" | "backupInvalid" | "json" | "stateMissing" | "internal" | "conflict" | "recoveryRequired";
 
 export type SaveAppConfigRequest = { config: AppConfig, };
 
@@ -33,7 +33,7 @@ export type ModCatalogDto = { mods: Array<ModMetadataDto>, duplicatePackageIds: 
 
 export type DuplicatePackageIdDto = { packageId: string, sourceKeys: Array<string>, };
 
-export type ModMetadataDto = { sourceKey: string, sourceKind: SourceKindDto, packageId: string, path: string, modifiedAtMs: number, name: string | null, authors: Array<string>, supportedVersions: Array<string>, description: string | null, modVersion: string | null, url: string | null, modIconPath: string | null, steamAppId: number | null, hasAssemblies: boolean, rules: RulesDto, valid: boolean, dataMalformed: boolean, };
+export type ModMetadataDto = { sourceKey: string, sourceKind: SourceKindDto, workshopFileId: string | null, packageId: string, path: string, modifiedAtMs: number, name: string | null, authors: Array<string>, supportedVersions: Array<string>, description: string | null, modVersion: string | null, url: string | null, modIconPath: string | null, steamAppId: number | null, hasAssemblies: boolean, rules: RulesDto, valid: boolean, dataMalformed: boolean, };
 
 export type LoadModPreviewRequest = { sourceKey: string, };
 
@@ -68,6 +68,14 @@ export type ConfiguredDirectoryKind = "gameDir" | "gameDataDir" | "localModsDir"
 export type OpenSteamWorkshopPageRequest = { sourceKey: string, target: SteamWorkshopOpenTarget, };
 
 export type SteamWorkshopOpenTarget = "steamClient" | "web";
+
+export type UnsubscribeWorkshopItemsRequest = { sourceKeys: Array<string>, };
+
+export type WorkshopUnsubscribeResultDto = { items: Array<WorkshopUnsubscribeItemDto>, };
+
+export type WorkshopUnsubscribeItemDto = { sourceKey: string, status: WorkshopUnsubscribeStatusDto, detail: string | null, };
+
+export type WorkshopUnsubscribeStatusDto = "unsubscribed" | "notSubscribed" | "failed" | "unconfirmed";
 
 export type SteamWorkshopLogDto = { entries: Array<SteamWorkshopLogEntryDto>, acfPath: string, totalInstalled: number, found: boolean, };
 

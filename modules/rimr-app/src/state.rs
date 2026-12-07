@@ -14,6 +14,7 @@ use crate::{
 mod library;
 mod logs;
 mod mods;
+mod workshop;
 
 #[derive(Debug)]
 pub struct AppState {
@@ -22,6 +23,7 @@ pub struct AppState {
     imported_preferences: Option<UiConfig>,
     migrated: bool,
     operations: tokio::sync::Mutex<()>,
+    workshop_operation: tokio::sync::Mutex<()>,
     inner: RwLock<SessionState>,
 }
 
@@ -178,6 +180,7 @@ impl AppState {
             imported_preferences,
             migrated,
             operations: tokio::sync::Mutex::new(()),
+            workshop_operation: tokio::sync::Mutex::new(()),
             inner: RwLock::new(SessionState {
                 config,
                 generation: 0,

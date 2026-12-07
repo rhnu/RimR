@@ -1,23 +1,31 @@
 mod acf;
-use std::path::Path;
+mod native;
+use std::{num::NonZeroU64, path::Path};
 
 pub use acf::*;
+pub use native::{NativeEvent, NativeOutcome, NativeRequest};
 
 pub const RIMWORLD_APP_ID: u32 = 294_100;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorkshopFileId(String);
+pub struct WorkshopFileId {
+    text: String,
+    number: NonZeroU64,
+}
 
 impl WorkshopFileId {
     pub fn new(value: impl Into<String>) -> Option<Self> {
-        let value = value.into();
-        if value.is_empty() || !value.chars().all(|ch| ch.is_ascii_digit()) {
+        let text = value.into();
+        if !text.bytes().all(|ch| ch.is_ascii_digit()) {
             return None;
         }
-        Some(Self(value))
+        let number = text.parse().ok()?;
+        Some(Self { text, number })
     }
 
-    pub fn as_str(&self) -> &str { &self.0 }
+    pub fn as_str(&self) -> &str { &self.text }
+
+    pub fn numeric(&self) -> u64 { self.number.get() }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

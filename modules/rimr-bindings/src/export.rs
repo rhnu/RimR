@@ -22,7 +22,9 @@ use crate::{
         ReadSaveModIdsRequest, RimrFileKind, RulesDto, SaveAppConfigRequest,
         SaveLibrarySettingsRequest, SaveModListRequest, SetCurrentModListRequest, SeverityDto,
         SourceKindDto, SteamWorkshopLogDto, SteamWorkshopLogEntryDto, SteamWorkshopOpenTarget,
-        TagDefDto, ValidateActiveOrderRequest, ValidateOrderDto, ValidationReportDto,
+        TagDefDto, UnsubscribeWorkshopItemsRequest, ValidateActiveOrderRequest, ValidateOrderDto,
+        ValidationReportDto, WorkshopUnsubscribeItemDto, WorkshopUnsubscribeResultDto,
+        WorkshopUnsubscribeStatusDto,
     },
     paths::{DetectedPaths, PathDetectionWarning, Platform},
 };
@@ -66,6 +68,10 @@ pub fn generate_typescript() -> String {
     push::<ConfiguredDirectoryKind>(&cfg, &mut out);
     push::<OpenSteamWorkshopPageRequest>(&cfg, &mut out);
     push::<SteamWorkshopOpenTarget>(&cfg, &mut out);
+    push::<UnsubscribeWorkshopItemsRequest>(&cfg, &mut out);
+    push::<WorkshopUnsubscribeResultDto>(&cfg, &mut out);
+    push::<WorkshopUnsubscribeItemDto>(&cfg, &mut out);
+    push::<WorkshopUnsubscribeStatusDto>(&cfg, &mut out);
     push::<SteamWorkshopLogDto>(&cfg, &mut out);
     push::<SteamWorkshopLogEntryDto>(&cfg, &mut out);
     push::<LogSourceDto>(&cfg, &mut out);

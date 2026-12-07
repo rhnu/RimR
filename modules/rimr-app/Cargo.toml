@@ -23,6 +23,17 @@ steamlocate.workspace = true
 tempfile.workspace = true
 thiserror.workspace = true
 time = { workspace = true, features = ["formatting"] }
-tokio = { workspace = true, features = ["fs", "io-util", "macros", "rt-multi-thread", "sync"] }
+tokio = { workspace = true, features = [
+  "fs",
+  "io-util",
+  "macros",
+  "process",
+  "rt-multi-thread",
+  "sync",
+  "time",
+] }
 tracing.workspace = true
 trash.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+flate2.workspace = true
