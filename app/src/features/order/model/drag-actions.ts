@@ -1,8 +1,16 @@
 import type { ModListDto } from '@/commands';
 import type { DropEdge, ModListAction } from '@/domain/mod-list/types';
-import { entryIndex, entrySortableId, parseDragTarget } from '@/features/order/dnd-ids';
+import { entrySortableId } from '@/features/order/dnd-ids';
 import { computeDropIntent } from './dnd';
-import { groupChildAt, type DragSource } from './drag-source';
+import type { DragSource } from './drag-source';
+import {
+  canInsertMods,
+  insertionIndex,
+  receivingGroup,
+  resolveDropTarget,
+  type DropTarget,
+} from './drag-target';
+import { inactiveChildrenDrop, inactiveSelectionDrop } from './inactive-drag-actions';
 import type { ActiveRenderRow } from './selectors';
 
 export type DropHit =
@@ -12,14 +20,17 @@ export type DropHit =
 
 export type DropPreview =
   | { kind: 'line'; rowId: string; edge: 'before' | 'after'; scope: 'list' | 'group' | 'child' }
-  | { kind: 'group'; groupId: string; activateChild: boolean };
+  | { kind: 'group'; groupId: string; activateChild: boolean }
+  | { kind: 'original-groups'; groupIds: string[] }
+  | { kind: 'blocked' };
 
 type ResolvedDrop = {
-  action: ModListAction;
   targetId: string;
   edge: DropEdge | undefined;
-  preview: DropPreview | null;
-};
+} & (
+  | { action: ModListAction; preview: DropPreview | null }
+  | { action: null; preview: Extract<DropPreview, { kind: 'blocked' }> }
+);
 
 /** Resolves the preview and the committed action from the same anchor and draft. */
 export function resolveOrderDrop(
@@ -29,7 +40,13 @@ export function resolveOrderDrop(
   activeRows: readonly ActiveRenderRow[],
 ): ResolvedDrop | null {
   if (!source || !hit) return null;
-  const targetId = hit.kind === 'active-end' ? activeRows[activeRows.length - 1]?.id : hit.targetId;
+  const tail = activeRows[activeRows.length - 1];
+  const targetId =
+    hit.kind === 'active-end'
+      ? source.kind === 'inactive-selection' && !canInsertMods(source) && tail?.kind === 'child'
+        ? entrySortableId(tail.groupId)
+        : tail?.id
+      : hit.targetId;
   if (!targetId || source.id === targetId) return null;
   const target = resolveDropTarget(modList, targetId);
   if (!target) return null;
@@ -40,17 +57,22 @@ export function resolveOrderDrop(
         ? dropEdge(source, target, targetId, hit.rect, hit.pointerY)
         : undefined;
   const action = actionForTarget(modList, source, target, edge);
-  if (!action) return null;
+  if (!action) {
+    return source.kind === 'inactive-selection'
+      ? { action: null, targetId, edge, preview: { kind: 'blocked' } }
+      : null;
+  }
   return {
     action,
     targetId,
     edge,
-    preview: previewForAction(action, target, targetId, activeRows),
+    preview: previewForAction(action, source, target, targetId, activeRows),
   };
 }
 
 function previewForAction(
   action: ModListAction,
+  source: DragSource,
   target: DropTarget,
   targetId: string,
   activeRows: readonly ActiveRenderRow[],
@@ -58,6 +80,24 @@ function previewForAction(
   if (target.side !== 'active') return null;
   if (action.type === 'setGroupChildrenActive' && action.active) {
     return { kind: 'group', groupId: action.groupId, activateChild: true };
+  }
+  if (action.type === 'placeInactiveRows' && source.kind === 'inactive-selection') {
+    const rows = source.rows;
+    if (
+      rows.every((row) => row.kind === 'child') &&
+      rows.every((row) => row.parent.entries.some((child) => child.active))
+    ) {
+      return { kind: 'original-groups', groupIds: [...new Set(rows.map((row) => row.groupId))] };
+    }
+    if (action.destination.kind === 'group' && target.kind === 'entry') {
+      return { kind: 'group', groupId: action.destination.groupId, activateChild: false };
+    }
+    if (target.kind === 'child' || target.kind === 'entry') {
+      const edge = action.destination.index > target.index ? 'after' : 'before';
+      return target.kind === 'child'
+        ? { kind: 'line', rowId: targetId, edge, scope: 'child' }
+        : topLevelPreview(target.entryId, edge, activeRows);
+    }
   }
   if (target.kind !== 'entry' && target.kind !== 'child') return null;
   if (
@@ -109,40 +149,6 @@ function topLevelPreview(
   return { kind: 'line', rowId, edge, scope };
 }
 
-type DropTarget = NonNullable<ReturnType<typeof resolveDropTarget>>;
-
-function resolveDropTarget(modList: ModListDto, id: string) {
-  const row = parseDragTarget(id);
-  if (row?.kind === 'entry') {
-    const index = entryIndex(modList, row.entryId);
-    const entry = modList.entries[index];
-    return entry ? { ...row, index, entry } : null;
-  }
-  if (row?.kind === 'child') {
-    const child = groupChildAt(modList, row.groupId, row.childId);
-    return child ? { ...row, index: child.index } : null;
-  }
-  return row;
-}
-
-function canInsertMods(source: DragSource): boolean {
-  if (source.kind === 'catalog') return source.mods.length > 0;
-  return (
-    source.kind === 'entry' &&
-    source.entries.length > 0 &&
-    source.entries.every((entry) => entry.kind === 'mod')
-  );
-}
-
-function receivingGroup(source: DragSource, target: DropTarget) {
-  return target.kind === 'entry' &&
-    target.side === 'active' &&
-    target.entry.kind === 'group' &&
-    canInsertMods(source)
-    ? target.entry
-    : null;
-}
-
 function dropEdge(
   source: DragSource,
   target: DropTarget,
@@ -168,7 +174,11 @@ function actionForTarget(
   const appendIndex = modList.entries.length;
   if (source.kind === 'catalog') return catalogDrop(source, target, edge, appendIndex);
   if (source.kind === 'entry') return entryDrop(source, target, edge, appendIndex);
-  return childDrop(source, target, edge, appendIndex);
+  if (source.kind === 'inactive-children')
+    return inactiveChildrenDrop(source, target, edge, appendIndex);
+  if (source.kind === 'inactive-selection')
+    return inactiveSelectionDrop(source, target, edge, appendIndex);
+  return childDrop(source, target, edge);
 }
 
 function catalogDrop(
@@ -267,27 +277,8 @@ function childDrop(
   source: Extract<DragSource, { kind: 'child' }>,
   target: DropTarget,
   edge: DropEdge | undefined,
-  appendIndex: number,
 ): ModListAction | null {
   const { groupId, child } = source;
-  if (source.side === 'inactive') {
-    if (target.side !== 'active') return null;
-    if (source.group.entries.some((entry) => entry.active)) {
-      return { type: 'setGroupChildrenActive', groupId, childIds: [child.id], active: true };
-    }
-    const activation = {
-      type: 'setGroupChildrenActiveAndMoveGroup' as const,
-      groupId,
-      childIds: [child.id],
-      active: true,
-    };
-    if (target.kind === 'panel') return { ...activation, index: appendIndex };
-    return {
-      ...activation,
-      targetEntryId: target.kind === 'entry' ? target.entryId : target.groupId,
-      edge: edge === 'after' ? 'after' : 'before',
-    };
-  }
   if (target.kind === 'panel' && target.side === 'inactive') {
     return { type: 'setGroupChildrenActive', groupId, childIds: [child.id], active: false };
   }
@@ -300,10 +291,6 @@ function childDrop(
     targetChildId: target.childId,
     edge: reorderEdge(source.index, target.index, edge),
   };
-}
-
-function insertionIndex(index: number, edge: DropEdge | undefined): number {
-  return edge === 'after' ? index + 1 : index;
 }
 
 function reorderEdge(from: number, to: number, edge: DropEdge | undefined): 'before' | 'after' {

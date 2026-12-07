@@ -37,6 +37,13 @@ function sameDropIndicator(left: IndicatorPreview | null, right: IndicatorPrevie
       left.offscreen === right.offscreen
     );
   }
+  if (left?.kind === 'blocked' && right?.kind === 'blocked') return true;
+  if (left?.kind === 'original-groups' && right?.kind === 'original-groups') {
+    return (
+      left.groupIds.length === right.groupIds.length &&
+      left.groupIds.every((id, index) => id === right.groupIds[index])
+    );
+  }
   return (
     left?.kind === 'group' &&
     right?.kind === 'group' &&
@@ -68,7 +75,9 @@ export function useRowDropIndicator(
 export function useGroupDropIndicator(store: DropIndicatorStore, groupId: string): boolean {
   const getGroupSnapshot = useCallback(() => {
     const indicator = store.getSnapshot();
-    return indicator?.kind === 'group' && indicator.groupId === groupId;
+    return indicator?.kind === 'original-groups'
+      ? indicator.groupIds.includes(groupId)
+      : indicator?.kind === 'group' && indicator.groupId === groupId;
   }, [groupId, store]);
   return useSyncExternalStore(store.subscribe, getGroupSnapshot, getGroupSnapshot);
 }
@@ -76,6 +85,8 @@ export function useGroupDropIndicator(store: DropIndicatorStore, groupId: string
 export function useDropOverlayCue(store: DropIndicatorStore) {
   const getCueSnapshot = useCallback(() => {
     const indicator = store.getSnapshot();
+    if (indicator?.kind === 'blocked') return 'blocked';
+    if (indicator?.kind === 'original-groups') return 'activate-children';
     if (indicator?.kind === 'group' && indicator.activateChild) return 'activate-child';
     if (indicator?.kind === 'line' && indicator.offscreen) return indicator.edge;
     return null;

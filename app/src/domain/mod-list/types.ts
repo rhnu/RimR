@@ -20,11 +20,21 @@ export type DropIntent = {
   edge: DropEdge;
 };
 
+export type InactivePlacementItem =
+  | { kind: 'catalog'; mod: ModMetadataDto }
+  | { kind: 'entry'; entryId: string }
+  | { kind: 'child'; groupId: string; childId: string };
+
+export type InactivePlacement =
+  | { kind: 'list'; index: number }
+  | { kind: 'group'; groupId: string; index: number };
+
 export type ModListAction =
   | { type: 'addMod'; mod: ModMetadataDto; index: number }
   | { type: 'addMods'; mods: ModMetadataDto[]; index: number }
   | { type: 'addModToGroup'; groupId: string; mod: ModMetadataDto; index: number }
   | { type: 'addModsToGroup'; groupId: string; mods: ModMetadataDto[]; index: number }
+  | { type: 'placeInactiveRows'; items: InactivePlacementItem[]; destination: InactivePlacement }
   | { type: 'removeEntry'; entryId: string }
   | { type: 'removeEntries'; entryIds: string[] }
   | { type: 'removeGroupChild'; groupId: string; childId: string }

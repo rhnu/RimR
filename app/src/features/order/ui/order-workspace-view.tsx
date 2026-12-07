@@ -7,7 +7,7 @@ import {
   type SensorDescriptor,
   type SensorOptions,
 } from '@dnd-kit/core';
-import { ArrowDown, ArrowUp, CornerDownLeft, Layers } from 'lucide-react';
+import { ArrowDown, ArrowUp, Ban, CornerDownLeft, Layers } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ModTypeIcon } from '@/components/mod/mod-type-icon';
 import type { DragOverlayState } from '@/features/order/model/drag-overlay';
@@ -115,8 +115,19 @@ function OverlayCue({ store }: { store: DropIndicatorStore }) {
   const { t } = useTranslation();
   const cue = useDropOverlayCue(store);
   if (!cue) return null;
-  if (cue === 'activate-child') {
-    const hint = t('order.activateChildInOriginalGroup');
+  if (cue === 'blocked') {
+    const hint = t('order.cannotDropSelection');
+    return (
+      <Ban className="size-3 shrink-0 text-destructive" aria-label={hint}>
+        <title>{hint}</title>
+      </Ban>
+    );
+  }
+  if (cue === 'activate-child' || cue === 'activate-children') {
+    const hint =
+      cue === 'activate-child'
+        ? t('order.activateChildInOriginalGroup')
+        : t('order.activateChildrenInOriginalGroups');
     return (
       <CornerDownLeft className="size-3 shrink-0 text-primary" aria-label={hint}>
         <title>{hint}</title>

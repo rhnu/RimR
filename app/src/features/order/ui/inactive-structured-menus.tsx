@@ -97,6 +97,7 @@ export function InactiveChildMenu({
   onOpenSteamWorkshopPage,
   tagDefs,
   modTags,
+  tagTargetIdentities,
   onToggleModTag,
   onCreateTag,
   onRenameTag,
@@ -126,6 +127,7 @@ export function InactiveChildMenu({
         onOpenSteamWorkshopPage={onOpenSteamWorkshopPage}
         tagDefs={tagDefs}
         modTags={modTags}
+        tagTargetIdentities={tagTargetIdentities}
         onToggleModTag={onToggleModTag}
         onCreateTag={onCreateTag}
         onRenameTag={onRenameTag}

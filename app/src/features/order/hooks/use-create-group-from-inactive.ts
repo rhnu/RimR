@@ -1,7 +1,5 @@
 import { useCallback, type MutableRefObject } from 'react';
 import type { ModListDto, ModMetadataDto } from '@/commands';
-import { canCreateInactiveGroup } from '@/features/order/model';
-import { catalogItemKey, isPackageAddressableMod } from '@/domain/mods/catalog';
 import { createGroupId } from '@/domain/mod-list/ids';
 import { type ModListAction } from '@/domain/mod-list/types';
 
@@ -11,14 +9,12 @@ import { type ModListAction } from '@/domain/mod-list/types';
  */
 export function useCreateGroupFromInactive({
   draftRef,
-  selectedInactiveCatalogKeys,
-  sortedInactiveMods,
+  inactiveModsForNewGroup,
   applyDraft,
   resetSelections,
 }: {
   draftRef: MutableRefObject<ModListDto | null>;
-  selectedInactiveCatalogKeys: Set<string>;
-  sortedInactiveMods: ModMetadataDto[];
+  inactiveModsForNewGroup: ModMetadataDto[];
   applyDraft: (action: ModListAction) => void;
   resetSelections: () => void;
 }) {
@@ -26,14 +22,10 @@ export function useCreateGroupFromInactive({
     (nameValue: string): void => {
       const name = nameValue.trim();
       const draft = draftRef.current;
-      if (!draft || !canCreateInactiveGroup(selectedInactiveCatalogKeys) || !name) return;
-      const selectedMods = sortedInactiveMods.filter(
-        (mod) =>
-          isPackageAddressableMod(mod) && selectedInactiveCatalogKeys.has(catalogItemKey(mod)),
-      );
+      if (!draft || inactiveModsForNewGroup.length === 0 || !name) return;
       applyDraft({
         type: 'createGroupFromMods',
-        mods: selectedMods,
+        mods: inactiveModsForNewGroup,
         groupId: createGroupId(),
         name,
         index: draft.entries.length,
@@ -41,6 +33,6 @@ export function useCreateGroupFromInactive({
       });
       resetSelections();
     },
-    [applyDraft, draftRef, resetSelections, selectedInactiveCatalogKeys, sortedInactiveMods],
+    [applyDraft, draftRef, resetSelections, inactiveModsForNewGroup],
   );
 }

@@ -92,7 +92,6 @@ export function OrderWorkspace({ data, library, draftState }: OrderWorkspaceProp
       lists={
         <OrderWorkspaceLists
           settings={settings}
-          entries={draft.entries}
           selection={selection}
           filters={filters}
           derived={derived}
@@ -170,7 +169,7 @@ function useWorkspaceOrder(
   });
   const selection = useOrderSelection({
     modByPackageId: derived.modByPackageId,
-    orderedInactiveCatalogKeys: derived.inactiveCatalogKeys,
+    inactiveRows: derived.inactiveRows,
     inactiveSourceKeys: derived.inactiveSourceKeys,
     visibleActiveEntryIds: derived.visibleActiveEntryIds,
     activeSourceKeys: derived.activeSourceKeys,
@@ -188,8 +187,8 @@ function useWorkspaceOrder(
     activeFilter,
     modByPackageId: derived.modByPackageId,
     modByCatalogKey: derived.modByCatalogKey,
-    selectedInactiveCatalogKeys: selection.selectedInactiveCatalogKeys,
-    orderedInactiveCatalogKeys: derived.inactiveCatalogKeys,
+    inactiveRows: derived.inactiveRows,
+    selectedInactiveRowIds: selection.selectedInactiveRowIds,
     selectedEntryIds: selection.selectedEntryIds,
     visibleActiveEntryIds: derived.visibleActiveEntryIds,
   });
@@ -219,8 +218,7 @@ function useWorkspaceEditing(
     setDialog,
     draft,
     selectedEntryIds: selection.selectedEntryIds,
-    selectedInactiveCatalogKeys: selection.selectedInactiveCatalogKeys,
-    sortedInactiveMods: derived.sortedInactiveMods,
+    inactiveModsForNewGroup: selection.inactiveModsForNewGroup,
     modByPackageId: derived.modByPackageId,
     aliases,
     applyDraft,

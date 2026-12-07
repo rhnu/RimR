@@ -1,4 +1,4 @@
-import type { MouseEvent, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type {
   DisplayAliasDto,
@@ -13,8 +13,7 @@ import type {
 import { DroppablePanel } from '@/features/order/ui/panels';
 import { ActiveEntryRow } from './rows/active-entry-row';
 import { GroupChildRow } from './rows/group-child-row';
-import type { Selection } from '@/features/order/types';
-import type { ActiveRenderRow } from '@/features/order/model';
+import type { ActiveRenderRow, SelectionClickModifiers } from '@/features/order/model';
 import type { DiagnosticItem } from '@/domain/diagnostics/suppression';
 import type { OrderDiagnosticTarget } from '../model/diagnostic-targets';
 import type { SearchMode } from '../model/list-search';
@@ -50,11 +49,7 @@ export type ActiveModsPanelProps = {
   modByPackageId: Map<string, ModMetadataDto>;
   dropIndicatorStore: DropIndicatorStore;
   onWarmFileInfo: (sourceKey: string | null | undefined, immediate?: boolean) => void;
-  onSelectEntry: (
-    entry: ModListEntryDto,
-    selection: Selection,
-    event?: MouseEvent<HTMLButtonElement>,
-  ) => void;
+  onSelectEntry: (entry: ModListEntryDto, modifiers: SelectionClickModifiers) => void;
   onContextOpen: (entry: ModListEntryDto) => void;
   onRemove: (entryId: string) => void;
   onDoubleClickEntry: (entry: ModListEntryDto) => void;

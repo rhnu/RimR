@@ -1,13 +1,16 @@
 import type { ModIdentityDto, ModListEntryDto, ModMetadataDto } from '@/commands';
 import { identityForMod, identityMatches, logicalIdentity } from '@/domain/mods/identity';
-import type { ActiveRenderRow } from './selectors';
-import { catalogItemKey } from '@/domain/mods/catalog';
+import type { ActiveRenderRow, InactiveRenderRow } from './selectors';
 
 export function selectedInactiveModIdentities(
-  mods: ModMetadataDto[],
-  selectedCatalogKeys: Set<string>,
+  rows: InactiveRenderRow[],
+  mods: ReadonlyMap<string, ModMetadataDto>,
 ): ModIdentityDto[] {
-  return mods.filter((mod) => selectedCatalogKeys.has(catalogItemKey(mod))).map(identityForMod);
+  return rows.flatMap((row) => {
+    if (row.kind === 'catalog') return [identityForMod(row.mod)];
+    if (row.kind === 'child') return [logicalIdentity(row.child.identity, mods)];
+    return row.entry.kind === 'mod' ? [logicalIdentity(row.entry.identity, mods)] : [];
+  });
 }
 
 export function selectedActiveModIdentities(
@@ -33,7 +36,7 @@ export function tagTargetsForEntry(
   return tagTargetsForIdentity(logicalIdentity(entry.identity, mods), selectedIdentities);
 }
 
-export function tagTargetsForIdentity(
+function tagTargetsForIdentity(
   identity: ModIdentityDto,
   selectedIdentities: ModIdentityDto[],
 ): ModIdentityDto[] {

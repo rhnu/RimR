@@ -6,7 +6,6 @@ import {
   buildActiveRenderRows,
   buildInactiveRows,
   canCreateActiveGroup,
-  canCreateInactiveGroup,
   formatFileSize,
   pruneSelection,
   selectedDragIds,
@@ -45,8 +44,6 @@ describe('order model selector helpers', () => {
   it('reports when group actions are available', () => {
     expect(canCreateActiveGroup(new Set(['a']))).toBe(false);
     expect(canCreateActiveGroup(new Set(['a', 'b']))).toBe(true);
-    expect(canCreateInactiveGroup(new Set())).toBe(false);
-    expect(canCreateInactiveGroup(new Set(['a']))).toBe(true);
   });
 
   it('formats file sizes for compact metadata display', () => {

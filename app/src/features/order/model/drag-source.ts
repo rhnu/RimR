@@ -2,11 +2,12 @@ import type { ModListDto, ModListEntryDto, ModListGroupChildDto, ModMetadataDto 
 import { isPackageAddressableMod } from '@/domain/mods/catalog';
 import { normalizePackageId } from '@/domain/mods/identity';
 import { entryIndex, parseDragTarget, type DndSide } from '@/features/order/dnd-ids';
+import { isInactiveModRow } from './inactive-selection';
+import type { InactiveRenderRow } from './inactive-selectors';
 
 export type DragSelection = {
-  modByCatalogKey: Map<string, ModMetadataDto>;
-  selectedInactiveCatalogKeys: Set<string>;
-  orderedInactiveCatalogKeys: string[];
+  inactiveRows: readonly InactiveRenderRow[];
+  selectedInactiveRowIds: ReadonlySet<string>;
   selectedEntryIds: Set<string>;
   visibleActiveEntryIds: string[];
 };
@@ -14,19 +15,22 @@ export type DragSelection = {
 export type DragSource = { id: string } & (
   | {
       kind: 'catalog';
-      catalogKey: string;
       mods: ModMetadataDto[];
-      grabbed: ModMetadataDto | undefined;
+      grabbed: ModMetadataDto;
     }
   | { kind: 'entry'; side: DndSide; index: number; entries: ModListEntryDto[] }
   | {
       kind: 'child';
-      side: DndSide;
       groupId: string;
       index: number;
       child: ModListGroupChildDto;
-      group: Extract<ModListEntryDto, { kind: 'group' }>;
     }
+  | {
+      kind: 'inactive-children';
+      group: Extract<ModListEntryDto, { kind: 'group' }>;
+      children: ModListGroupChildDto[];
+    }
+  | { kind: 'inactive-selection'; rows: InactiveRenderRow[] }
 );
 
 /** Resolves a grabbed row and its visible selection for both the overlay and the drop. */
@@ -36,49 +40,22 @@ export function resolveDragSource(
   selection: DragSelection,
 ): DragSource | null {
   const grabbed = parseDragTarget(activeId);
-  if (!grabbed) return null;
-  if (grabbed.kind === 'catalog') {
-    const keys = orderedSelectedDragIds(
-      grabbed.catalogKey,
-      selection.selectedInactiveCatalogKeys,
-      selection.orderedInactiveCatalogKeys,
-    );
-    const packageIds = new Set<string>();
-    const mods: ModMetadataDto[] = [];
-    for (const key of keys) {
-      const mod = selection.modByCatalogKey.get(key);
-      if (!mod || !isPackageAddressableMod(mod)) continue;
-      const packageId = normalizePackageId(mod.loadId);
-      if (packageIds.has(packageId)) continue;
-      packageIds.add(packageId);
-      mods.push(mod);
-    }
-    return {
-      id: activeId,
-      kind: 'catalog',
-      catalogKey: grabbed.catalogKey,
-      grabbed: selection.modByCatalogKey.get(grabbed.catalogKey),
-      mods,
-    };
+  if (!grabbed || grabbed.kind === 'panel') return null;
+  if (grabbed.side === 'inactive') {
+    return inactiveDragSource(activeId, modList, selection);
   }
-  if (grabbed.kind === 'panel') return null;
   if (grabbed.kind === 'child') {
     const row = groupChildAt(modList, grabbed.groupId, grabbed.childId);
-    return row
-      ? { id: activeId, kind: 'child', side: grabbed.side, groupId: grabbed.groupId, ...row }
-      : null;
+    return row ? { id: activeId, kind: 'child', groupId: grabbed.groupId, ...row } : null;
   }
   const index = entryIndex(modList, grabbed.entryId);
   const entry = modList.entries[index];
   if (!entry) return null;
-  const ids =
-    grabbed.side === 'active'
-      ? orderedSelectedDragIds(
-          grabbed.entryId,
-          selection.selectedEntryIds,
-          selection.visibleActiveEntryIds,
-        )
-      : [grabbed.entryId];
+  const ids = orderedSelectedDragIds(
+    grabbed.entryId,
+    selection.selectedEntryIds,
+    selection.visibleActiveEntryIds,
+  );
   if (ids.length === 1 && ids[0] === entry.id) {
     return { id: activeId, kind: 'entry', side: grabbed.side, index, entries: [entry] };
   }
@@ -88,6 +65,53 @@ export function resolveDragSource(
     return selected ? [selected] : [];
   });
   return { id: activeId, kind: 'entry', side: grabbed.side, index, entries };
+}
+
+function inactiveDragSource(
+  id: string,
+  modList: ModListDto,
+  { inactiveRows, selectedInactiveRowIds }: DragSelection,
+): DragSource | null {
+  const grabbed = inactiveRows.find((row) => row.id === id);
+  if (!grabbed) return null;
+  const rows =
+    isInactiveModRow(grabbed) && selectedInactiveRowIds.has(id)
+      ? inactiveRows.filter((row) => isInactiveModRow(row) && selectedInactiveRowIds.has(row.id))
+      : [grabbed];
+  const draggedRows = loadableDragRows(rows);
+  const first = draggedRows[0];
+  if (grabbed.kind === 'catalog' && draggedRows.every((row) => row.kind === 'catalog')) {
+    return { id, kind: 'catalog', grabbed: grabbed.mod, mods: draggedRows.map((row) => row.mod) };
+  }
+  if (first?.kind === 'entry' && draggedRows.length === 1) {
+    const index = entryIndex(modList, first.entryId);
+    return { id, kind: 'entry', side: 'inactive', index, entries: [first.entry] };
+  }
+  if (
+    first?.kind === 'child' &&
+    draggedRows.every((row) => row.kind === 'child') &&
+    draggedRows.every((row) => row.groupId === first.groupId)
+  ) {
+    return {
+      id,
+      kind: 'inactive-children',
+      group: first.parent,
+      children: draggedRows.map((row) => row.child),
+    };
+  }
+  return { id, kind: 'inactive-selection', rows: draggedRows };
+}
+
+function loadableDragRows(rows: InactiveRenderRow[]): InactiveRenderRow[] {
+  const loadIds = new Set<string>();
+  return rows.filter((row) => {
+    if (row.kind !== 'catalog') return true;
+    if (!isPackageAddressableMod(row.mod)) return false;
+    const loadId = normalizePackageId(row.mod.loadId);
+    if (loadIds.has(loadId)) return false;
+    loadIds.add(loadId);
+    return true;
+  });
 }
 
 export function groupChildAt(modList: ModListDto, groupId: string, childId: string) {

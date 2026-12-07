@@ -2,12 +2,13 @@ import { expect, it } from 'vitest';
 import type { DiagnosticDto, DiagnosticSuppressionDto, ModListEntryDto } from '@/commands';
 import { deriveDiagnosticState } from '@/domain/diagnostics/suppression';
 import { mod } from '@/domain/mod-list/test-fixtures';
-import { catalogItemKey } from '@/domain/mods/catalog';
 import { createDiagnosticTargets, type OrderDiagnosticTarget } from './diagnostic-targets';
+import type { OrderRowTarget } from '../types';
 
-it('matches draft entries to the live copy while catalog rows keep their exact copy', () => {
+it('scopes mixed inactive rows to the exact catalog copy and the live entry and child copies', () => {
   const local = mod('a.mod', 'Local', { sourceKey: 'local:old' });
   const workshop = mod('a.mod', 'Workshop', { sourceKey: 'workshop:current' });
+  const child = mod('b.mod', 'Child', { sourceKey: 'local:child-new' });
   const localRule: DiagnosticSuppressionDto = {
     key: 'local',
     code: 'xmlMalformed',
@@ -17,36 +18,53 @@ it('matches draft entries to the live copy while catalog rows keep their exact c
     gameVersion: null,
   };
   const workshopRule = { ...localRule, key: 'workshop', sourceKeys: [workshop.sourceKey] };
+  const childRule = {
+    ...localRule,
+    key: 'child',
+    relatedPackages: [child.packageId],
+    sourceKeys: [child.sourceKey],
+  };
   const localIssue = issue(localRule);
   const workshopIssue = issue(workshopRule);
-  const state = deriveDiagnosticState([localIssue, workshopIssue], null, [workshopRule]);
-  const targets = createDiagnosticTargets(state, new Map([['a.mod', workshop]]));
+  const childIssue = issue(childRule);
+  const state = deriveDiagnosticState([localIssue, workshopIssue, childIssue], null, [
+    workshopRule,
+  ]);
+  const targets = createDiagnosticTargets(
+    state,
+    new Map([
+      ['a.mod', workshop],
+      ['b.mod', child],
+    ]),
+  );
   const entry: ModListEntryDto = {
     kind: 'mod',
     id: 'entry-a',
-    active: true,
+    active: false,
     identity: { packageId: 'A.MOD', sourceKey: local.sourceKey },
   };
-  const entryTarget: OrderDiagnosticTarget = { kind: 'entry', entry };
-  const catalogTarget: OrderDiagnosticTarget = { kind: 'catalog', mod: local };
-  const selection = {
-    entryIds: new Set([entry.id]),
-    catalogKeys: new Set([catalogItemKey(local), catalogItemKey(workshop)]),
-    entries: [entry],
-    catalog: new Map([local, workshop].map((item) => [catalogItemKey(item), item])),
+  const entryTarget: OrderRowTarget = { kind: 'entry', entry };
+  const catalogTarget: OrderRowTarget = { kind: 'catalog', mod: local };
+  const childTarget: OrderRowTarget = {
+    kind: 'mod',
+    identity: { packageId: child.packageId, sourceKey: 'local:child-old' },
   };
+  const selection = [catalogTarget, entryTarget, childTarget];
 
   expect(targets.forTarget(entryTarget)).toEqual([{ diagnostic: workshopIssue, ignored: true }]);
   expect(targets.forTarget(catalogTarget)).toEqual([{ diagnostic: localIssue, ignored: false }]);
-  const entryScope = targets.scopeForTarget(entryTarget, selection, []);
-  const selectedScope = targets.scopeForTarget(catalogTarget, selection, []);
+  const entryScope = targets.scopeForTarget(entryTarget, [], []);
   expect(entryScope).toMatchObject({ kind: 'mod', name: 'Workshop' });
-  expect(selectedScope).toMatchObject({ kind: 'selection' });
   expect(targets.forScope(entryScope!)).toEqual([{ diagnostic: workshopIssue, ignored: true }]);
-  expect(targets.forScope(selectedScope!)).toEqual([
-    { diagnostic: localIssue, ignored: false },
-    { diagnostic: workshopIssue, ignored: true },
-  ]);
+  for (const selected of selection) {
+    const selectedScope = targets.scopeForTarget(selected, selection, []);
+    expect(selectedScope?.kind).toBe('selection');
+    expect(targets.forScope(selectedScope!)).toEqual([
+      { diagnostic: localIssue, ignored: false },
+      { diagnostic: workshopIssue, ignored: true },
+      { diagnostic: childIssue, ignored: false },
+    ]);
+  }
 
   const refreshed = createDiagnosticTargets(
     deriveDiagnosticState([localIssue, workshopIssue], null, [localRule]),
@@ -94,13 +112,8 @@ it('uses all group children and includes other selected mods when opening from a
     active: true,
     identity: { packageId: 'c.mod' },
   };
-  const selection = {
-    entryIds: new Set([group.id]),
-    catalogKeys: new Set<string>(),
-    entries: [group, other],
-    catalog: new Map(),
-  };
-  const scope = targets.scopeForTarget({ kind: 'entry', entry: group }, selection, []);
+  const groupTarget: OrderDiagnosticTarget = { kind: 'entry', entry: group };
+  const scope = targets.scopeForTarget(groupTarget, [groupTarget], []);
   expect(scope).toMatchObject({ kind: 'group', name: 'Group' });
   expect(scope?.identities).toHaveLength(2);
   expect(targets.forScope(scope!)).toEqual([
@@ -108,8 +121,8 @@ it('uses all group children and includes other selected mods when opening from a
     { diagnostic: disabledChild, ignored: false },
   ]);
   const multiScope = targets.scopeForTarget(
-    { kind: 'entry', entry: group },
-    { ...selection, entryIds: new Set([group.id, other.id]) },
+    groupTarget,
+    [groupTarget, { kind: 'entry', entry: other }],
     [],
   );
   expect(multiScope?.kind).toBe('selection');

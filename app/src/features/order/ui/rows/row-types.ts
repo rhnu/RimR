@@ -12,7 +12,7 @@ import type {
 import type { DiagnosticItem } from '@/domain/diagnostics/suppression';
 import type { OrderRowMenuActions } from '../order-row-menu';
 import type { RowSearchProps } from '../list-search';
-import type { Selection } from '@/features/order/types';
+import type { SelectionClickModifiers } from '@/features/order/model';
 import type {
   DropIndicatorStore,
   DropRowNeighbors,
@@ -36,11 +36,7 @@ export type ActiveEntryRowProps = ActiveRowFeedbackProps & {
   tagTargetIdentities: ModIdentityDto[];
   selected: boolean;
   canCreateGroup: boolean;
-  onSelect: (
-    entry: ModListEntryDto,
-    selection: Selection,
-    event?: MouseEvent<HTMLButtonElement>,
-  ) => void;
+  onSelect: (entry: ModListEntryDto, modifiers: SelectionClickModifiers) => void;
   onContextOpen: (entry: ModListEntryDto) => void;
   onRemove: (entryId: string) => void;
   onUngroup: (groupId: string) => void;
@@ -59,6 +55,13 @@ export type ActiveEntryRowProps = ActiveRowFeedbackProps & {
   onSetTagColor: (tagId: string, color: string | null) => void;
   onDeleteTag: (tagId: string) => void;
   onReorderModTags: (identity: ModIdentityDto, tagIds: string[]) => void;
+};
+
+export type InactiveRowSelectionProps = {
+  selected: boolean;
+  onSelect: (event: MouseEvent) => void;
+  onContextOpen: () => void;
+  onDoubleClick: (event: MouseEvent) => void;
 };
 
 export type GroupChildRowProps = ActiveRowFeedbackProps & {

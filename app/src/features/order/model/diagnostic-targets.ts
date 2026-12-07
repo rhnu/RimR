@@ -3,18 +3,16 @@ import type {
   DiagnosticSuppressionDto,
   DisplayAliasDto,
   ModIdentityDto,
-  ModListEntryDto,
   ModMetadataDto,
 } from '@/commands';
 import { entryDiagnosticTargets, type DiagnosticState } from '@/domain/diagnostics/suppression';
-import { catalogItemKey } from '@/domain/mods/catalog';
-import type { OrderRowTarget } from '../types';
 import {
   displayName,
   identityForMod,
   labelForIdentity,
   resolveSourceKey,
 } from '@/domain/mods/identity';
+import type { OrderRowTarget } from '../types';
 
 export type OrderDiagnosticTarget = OrderRowTarget | { kind: 'source'; identity: ModIdentityDto };
 
@@ -26,13 +24,6 @@ export type OrderDiagnosticScope =
 export type DiagnosticIgnoreShortcut = {
   code: DiagnosticCodeDto;
   rules: DiagnosticSuppressionDto[];
-};
-
-type DiagnosticSelection = {
-  entryIds: Set<string>;
-  catalogKeys: Set<string>;
-  entries: ModListEntryDto[];
-  catalog: Map<string, ModMetadataDto>;
 };
 
 export function createDiagnosticTargets(
@@ -52,23 +43,6 @@ export function createDiagnosticTargets(
     return installedIdentities(
       target.kind === 'entry' ? entryDiagnosticTargets(target.entry) : [target.identity],
     );
-  }
-
-  function multiSelectedIdentities(target: OrderDiagnosticTarget, selected: DiagnosticSelection) {
-    if (target.kind === 'entry' && selected.entryIds.has(target.entry.id)) {
-      const entries = selected.entries.filter(
-        (entry) => entry.kind !== 'separator' && selected.entryIds.has(entry.id),
-      );
-      return entries.length > 1 ? installedIdentities(entries.flatMap(entryDiagnosticTargets)) : [];
-    }
-    if (target.kind === 'catalog' && selected.catalogKeys.has(catalogItemKey(target.mod))) {
-      const identities = [...selected.catalogKeys].flatMap((key) => {
-        const mod = selected.catalog.get(key);
-        return mod ? [diagnosticIdentity(mod)] : [];
-      });
-      return identities.length > 1 ? identities : [];
-    }
-    return [];
   }
 
   function ignoreShortcutsForScope(scope: OrderDiagnosticScope): DiagnosticIgnoreShortcut[] {
@@ -100,12 +74,17 @@ export function createDiagnosticTargets(
     ignoreShortcutsForScope,
     scopeForTarget(
       target: OrderDiagnosticTarget,
-      selected: DiagnosticSelection,
+      selectedTargets: readonly OrderRowTarget[],
       aliases: DisplayAliasDto[],
     ): OrderDiagnosticScope | null {
       if (target.kind === 'entry' && target.entry.kind === 'separator') return null;
-      const selection = multiSelectedIdentities(target, selected);
-      if (selection.length > 0) return { kind: 'selection', identities: selection };
+      const selection = selectedTargets.filter(
+        (row) => row.kind !== 'entry' || row.entry.kind !== 'separator',
+      );
+      if (selection.length > 1) {
+        const identities = selection.flatMap(identitiesFor);
+        if (identities.length > 0) return { kind: 'selection', identities };
+      }
       if (target.kind === 'entry' && target.entry.kind === 'group') {
         return { kind: 'group', name: target.entry.name, identities: identitiesFor(target) };
       }

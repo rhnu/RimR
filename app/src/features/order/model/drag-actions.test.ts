@@ -1,13 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { baseModList, catalogMods, mod } from '@/domain/mod-list/test-fixtures';
-import type { DropEdge } from '@/domain/mod-list/types';
 import { computeDropIntent } from './dnd';
-import { resolveOrderDrop, type DropHit } from './drag-actions';
-import { resolveDragSource, type DragSelection } from './drag-source';
+import { resolveDragSource } from './drag-source';
 import { dragOverlayForSource } from './drag-overlay';
 import { modListReducer } from '@/domain/mod-list/reducer';
-import { catalogItemKey } from '@/domain/mods/catalog';
-import { buildActiveRenderRows } from './selectors';
+import { inactiveSortableIdForMod } from '@/features/order/dnd-ids';
+import {
+  inactiveRowsFor,
+  input,
+  pointerHit,
+  resolveDragAction,
+  resolvePlacement,
+  withEntryDisabled,
+} from './drag-test-fixtures';
 
 describe('order model drag actions basics', () => {
   it('computes before, inside-group, and after drop intents from pointer position', () => {
@@ -50,8 +55,7 @@ describe('order model drag actions basics', () => {
     const action = resolveDragAction(
       input({
         activeId: 'inactive:catalog:source:local:/mods/broken',
-        modByCatalogKey: new Map([['source:local:/mods/broken', invalid]]),
-        orderedInactiveCatalogKeys: ['source:local:/mods/broken'],
+        inactiveRows: inactiveRowsFor(baseModList(), [invalid]),
       }),
     );
 
@@ -128,13 +132,14 @@ describe('drag overlay and drop placement', () => {
     const unselected = mod('d.hidden', 'Hidden');
     const visibleFirst = mod('e.first', 'Visible first');
     const catalog = [...catalogMods, unselected, visibleFirst];
-    const keys = [visibleFirst, unselected, catalogMods[2]].map(catalogItemKey);
-    const [firstKey, hiddenKey, grabbedKey] = keys;
+    const [firstId, hiddenId, grabbedId] = [visibleFirst, unselected, catalogMods[2]].map(
+      inactiveSortableIdForMod,
+    );
+    const visibleRows = inactiveRowsFor(baseModList(), catalog);
     const drag = input({
-      activeId: `inactive:catalog:${grabbedKey}`,
-      modByCatalogKey: new Map(catalog.map((item) => [catalogItemKey(item), item])),
-      selectedInactiveCatalogKeys: new Set([firstKey, hiddenKey, grabbedKey]),
-      orderedInactiveCatalogKeys: [firstKey, grabbedKey],
+      activeId: grabbedId,
+      selectedInactiveRowIds: new Set([firstId, hiddenId, grabbedId]),
+      inactiveRows: [firstId, grabbedId].map((id) => visibleRows.find((row) => row.id === id)!),
     });
     const source = resolveDragSource(drag.activeId, drag.modList, drag);
     expect(
@@ -194,6 +199,7 @@ describe('order model inactive entry drag actions', () => {
     const action = resolveDragAction(
       input({
         activeId: 'inactive:entry:entry-a',
+        modList: withEntryDisabled(),
         overId: 'active:entry:group-required',
         dropIndicator: { targetId: 'active:entry:group-required', edge: 'after' },
       }),
@@ -212,6 +218,7 @@ describe('order model inactive entry drag actions', () => {
     const action = resolveDragAction(
       input({
         activeId: 'inactive:entry:entry-a',
+        modList: withEntryDisabled(),
         overId: 'active:entry:group-required',
         dropIndicator: { targetId: 'active:entry:group-required', edge: 'inside' },
       }),
@@ -250,58 +257,3 @@ describe('order model inactive entry drag actions', () => {
     });
   });
 });
-
-type ResolveDragActionInput = DragSelection & {
-  activeId: string;
-  overId: string;
-  modList: ReturnType<typeof baseModList>;
-  dropIndicator: { targetId: string; edge: DropEdge } | null;
-};
-
-function resolveDragAction(input: ResolveDragActionInput) {
-  const { overId, dropIndicator } = input;
-  const hit = dropIndicator
-    ? pointerHit(overId, dropIndicator.edge)
-    : { kind: 'target' as const, targetId: overId };
-  return resolvePlacement(input, hit)?.action ?? null;
-}
-
-function pointerHit(targetId: string, edge: DropEdge): DropHit {
-  const pointerY = { before: 105, inside: 115, after: 125 }[edge];
-  return { kind: 'row', targetId, rect: { top: 100, height: 30 }, pointerY };
-}
-
-function activeRowsFor(modList: ReturnType<typeof baseModList>, query = '') {
-  return buildActiveRenderRows(modList.entries, {
-    query,
-    searchMode: 'filter',
-    aliases: [],
-    modByPackageId: new Map(catalogMods.map((item) => [item.packageId, item])),
-    modTags: [],
-    tagDefs: [],
-  });
-}
-
-function resolvePlacement(
-  input: ResolveDragActionInput,
-  hit: DropHit,
-  activeRows = activeRowsFor(input.modList),
-) {
-  const { activeId, modList } = input;
-  return resolveOrderDrop(modList, resolveDragSource(activeId, modList, input), hit, activeRows);
-}
-
-function input(overrides: Partial<ResolveDragActionInput>): ResolveDragActionInput {
-  return {
-    activeId: 'inactive:catalog:source:local:c.extra',
-    overId: 'active-drop',
-    modList: baseModList(),
-    modByCatalogKey: new Map(catalogMods.map((item) => [catalogItemKey(item), item])),
-    selectedInactiveCatalogKeys: new Set(),
-    orderedInactiveCatalogKeys: ['source:local:c.extra'],
-    selectedEntryIds: new Set(),
-    visibleActiveEntryIds: ['entry-a', 'group-required'],
-    dropIndicator: null,
-    ...overrides,
-  };
-}

@@ -1,9 +1,9 @@
 import { expect, it } from 'vitest';
 import type { ModListEntryDto, ModMetadataDto } from '@/commands';
 import { mod } from '@/domain/mod-list/test-fixtures';
-import { catalogItemKey, modsByLoadId } from '@/domain/mods/catalog';
+import { modsByLoadId } from '@/domain/mods/catalog';
 import { identityForMod } from '@/domain/mods/identity';
-import { buildActiveRenderRows } from './selectors';
+import type { OrderRowTarget } from '../types';
 import { workshopUnsubscribeScope } from './workshop-unsubscribe';
 import { workshopCopyTargetForRow } from './workshop-copy';
 
@@ -25,11 +25,8 @@ it('allows concrete Workshop actions only when the source is explicit or confirm
   const modByPackageId = modsByLoadId([candidate]);
   const selection = {
     aliases: [],
-    activeRows: [],
     modByPackageId,
-    selectedEntryIds: new Set<string>(),
-    selectedInactiveCatalogKeys: new Set<string>(),
-    sortedInactiveMods: [candidate],
+    selectedTargets: [],
   };
   const listRow = { kind: 'entry', entry } as const;
   const catalogRow = { kind: 'catalog', mod: candidate } as const;
@@ -41,69 +38,82 @@ it('allows concrete Workshop actions only when the source is explicit or confirm
   expect(workshopCopyTargetForRow(catalogRow, modByPackageId)).toBe(candidate);
 });
 
-it('uses exact catalog sources, skipping local and official rows and deduplicating Workshop IDs', () => {
+it('uses exact catalog and live entry and child sources for a mixed inactive selection', () => {
   const exactId = '18446744073709551615';
   const workshop = workshopMod(exactId, 'same.package');
   const local = mod('same.package', 'Same package locally');
   const duplicate = workshopMod(exactId, 'duplicate.source');
+  const entryMod = workshopMod('42', 'moved.entry');
+  const staleEntryMod = mod(entryMod.packageId, 'Old entry copy');
+  const childMod = workshopMod('43', 'moved.child');
+  const staleChildMod = mod(childMod.packageId, 'Old child copy');
   const official = mod('ludeon.rimworld', 'Core', { sourceKind: 'expansion' });
-  const other = workshopMod('410', 'outside.selection');
-  const selected = [local, workshop, duplicate, official];
+  const missingMod = mod('missing.mod', 'Missing');
+  const other = workshopMod('44', 'outside.selection');
+  const localTarget = { kind: 'catalog', mod: local } as const;
+  const entryTarget = { kind: 'entry', entry: entryFor(staleEntryMod, false) } as const;
+  const childTarget = { kind: 'mod', identity: identityForMod(staleChildMod) } as const;
+  const selectedTargets: OrderRowTarget[] = [
+    childTarget,
+    localTarget,
+    { kind: 'catalog', mod: workshop },
+    entryTarget,
+    { kind: 'catalog', mod: duplicate },
+    { kind: 'catalog', mod: official },
+    { kind: 'entry', entry: entryFor(missingMod, false) },
+  ];
   const selection = {
     aliases: [{ identity: identityForMod(workshop), displayAlias: 'My display alias' }],
-    activeRows: [],
-    modByPackageId: modsByLoadId([local, workshop]),
-    selectedEntryIds: new Set<string>(),
-    selectedInactiveCatalogKeys: new Set(selected.map(catalogItemKey)),
-    sortedInactiveMods: [...selected, other],
+    modByPackageId: modsByLoadId([workshop, entryMod, childMod]),
+    selectedTargets,
   };
 
-  expect(workshopUnsubscribeScope({ kind: 'catalog', mod: local }, selection)).toEqual({
-    targets: [
-      { sourceKey: workshop.sourceKey, publishedFileId: exactId, name: 'My display alias' },
-    ],
-    skipped: 2,
-  });
-  expect(workshopUnsubscribeScope({ kind: 'catalog', mod: other }, selection)).toEqual({
-    targets: [{ sourceKey: other.sourceKey, publishedFileId: '410', name: 'outside.selection' }],
+  for (const target of [localTarget, entryTarget, childTarget]) {
+    expect(workshopUnsubscribeScope(target, selection)).toEqual({
+      targets: [
+        { sourceKey: childMod.sourceKey, publishedFileId: '43', name: 'moved.child' },
+        { sourceKey: workshop.sourceKey, publishedFileId: exactId, name: 'My display alias' },
+        { sourceKey: entryMod.sourceKey, publishedFileId: '42', name: 'moved.entry' },
+      ],
+      skipped: 3,
+    });
+  }
+  expect(
+    workshopUnsubscribeScope(
+      { kind: 'catalog', mod: other },
+      { ...selection, selectedTargets: [] },
+    ),
+  ).toEqual({
+    targets: [{ sourceKey: other.sourceKey, publishedFileId: '44', name: 'outside.selection' }],
     skipped: 0,
   });
 });
 
-it('uses live sources for the visible active selection and singles out an unselected entry', () => {
+it('uses live sources for selected active mod entries and leaves structural rows out', () => {
   const workshop = workshopMod('41', 'moved.mod');
   const staleLocal = mod('moved.mod', 'Old local copy');
   const local = mod('local.mod', 'Local mod');
-  const hidden = workshopMod('42', 'hidden.mod');
-  const unselected = workshopMod('43', 'single.mod');
   const movedEntry = entryFor(staleLocal);
-  const localEntry = entryFor(local);
-  const unselectedEntry = entryFor(unselected);
-  const modByPackageId = modsByLoadId([workshop, local, hidden, unselected]);
-  const activeRows = buildActiveRenderRows([movedEntry, localEntry, unselectedEntry], {
-    modByPackageId,
-    searchMode: 'filter',
-    query: '',
-    aliases: [],
-    modTags: [],
-    tagDefs: [],
-  });
+  const localTarget = { kind: 'entry', entry: entryFor(local) } as const;
+  const separatorTarget: OrderRowTarget = {
+    kind: 'entry',
+    entry: { kind: 'separator', title: 'Separator', id: 'separator' },
+  };
   const selection = {
     aliases: [],
-    activeRows,
-    modByPackageId,
-    selectedEntryIds: new Set([movedEntry.id, localEntry.id, hidden.packageId]),
-    selectedInactiveCatalogKeys: new Set<string>(),
-    sortedInactiveMods: [],
+    modByPackageId: modsByLoadId([workshop, local]),
+    selectedTargets: [
+      { kind: 'entry', entry: movedEntry },
+      separatorTarget,
+      localTarget,
+    ] satisfies OrderRowTarget[],
   };
 
-  expect(workshopUnsubscribeScope({ kind: 'entry', entry: localEntry }, selection)).toEqual({
+  expect(workshopUnsubscribeScope(localTarget, selection)).toEqual({
     targets: [{ sourceKey: workshop.sourceKey, publishedFileId: '41', name: 'moved.mod' }],
     skipped: 1,
   });
-  expect(
-    workshopUnsubscribeScope({ kind: 'entry', entry: unselectedEntry }, selection)?.targets,
-  ).toEqual([{ sourceKey: unselected.sourceKey, publishedFileId: '43', name: 'single.mod' }]);
+  expect(workshopUnsubscribeScope(separatorTarget, selection)).toBeNull();
 });
 
 it('handles a group child or inactive entry as a single row and excludes structural headers', () => {
@@ -119,11 +129,8 @@ it('handles a group child or inactive entry as a single row and excludes structu
   };
   const selection = {
     aliases: [],
-    activeRows: [],
     modByPackageId: modsByLoadId([child, inactive]),
-    selectedEntryIds: new Set([inactiveEntry.id, group.id]),
-    selectedInactiveCatalogKeys: new Set<string>(),
-    sortedInactiveMods: [],
+    selectedTargets: [],
   };
 
   expect(

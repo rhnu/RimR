@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ModMetadataDto } from '@/commands';
 import { baseModList, mod } from '@/domain/mod-list/test-fixtures';
-import { catalogItemKey, modsByLoadId } from '@/domain/mods/catalog';
+import { modsByLoadId } from '@/domain/mods/catalog';
 import { inactiveSortableIdForMod } from '@/features/order/dnd-ids';
 import { dragOverlayForSource, pointerOverlayPosition } from './drag-overlay';
 import { resolveDragSource } from './drag-source';
@@ -62,9 +62,15 @@ function catalogDrag(
   selected: ModMetadataDto[],
 ) {
   const source = resolveDragSource(inactiveSortableIdForMod(grabbed), baseModList([]), {
-    modByCatalogKey: new Map(ordered.map((mod) => [catalogItemKey(mod), mod])),
-    orderedInactiveCatalogKeys: ordered.map(catalogItemKey),
-    selectedInactiveCatalogKeys: new Set(selected.map(catalogItemKey)),
+    inactiveRows: ordered.map((mod, index) => ({
+      id: inactiveSortableIdForMod(mod),
+      kind: 'catalog',
+      mod,
+      depth: 0,
+      missing: false,
+      search: { position: index + 1, matched: false },
+    })),
+    selectedInactiveRowIds: new Set(selected.map(inactiveSortableIdForMod)),
     selectedEntryIds: new Set(),
     visibleActiveEntryIds: [],
   });

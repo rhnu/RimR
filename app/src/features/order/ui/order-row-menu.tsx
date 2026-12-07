@@ -19,14 +19,14 @@ import type { OpenWorkshopCopy, WorkshopCopyTarget } from '../model/workshop-cop
 import type { OrderRowTarget } from '../types';
 
 export type RowDiagnosticNavigation = {
-  scopeForTarget: (target: OrderDiagnosticTarget) => OrderDiagnosticScope | null;
+  scopeForTarget: (target: OrderDiagnosticTarget, rowId?: string) => OrderDiagnosticScope | null;
   openScope: (scope: OrderDiagnosticScope, trigger: HTMLElement | null) => void;
   ignoreShortcutsForScope: (scope: OrderDiagnosticScope) => DiagnosticIgnoreShortcut[];
   actions: Pick<DiagnosticActions, 'pending' | 'ready' | 'suppress'>;
 };
 
 type RowWorkshopUnsubscribe = {
-  scopeForTarget: (target: OrderRowTarget) => WorkshopUnsubscribeScope | null;
+  scopeForTarget: (target: OrderRowTarget, rowId?: string) => WorkshopUnsubscribeScope | null;
   open: (scope: WorkshopUnsubscribeScope, trigger: HTMLElement | null) => void;
 };
 
@@ -39,19 +39,23 @@ export type OrderRowMenuActions = {
   };
 };
 
+type OrderRowMenuProps = {
+  children: ReactNode;
+  trigger: ReactElement;
+  target: OrderRowTarget;
+  rowId?: string;
+  actions: OrderRowMenuActions;
+  onOpen?: () => void;
+};
+
 export function OrderRowMenu({
   children,
   trigger,
   target,
+  rowId,
   actions,
   onOpen,
-}: {
-  children: ReactNode;
-  trigger: ReactElement;
-  target: OrderRowTarget;
-  actions: OrderRowMenuActions;
-  onOpen?: () => void;
-}) {
+}: OrderRowMenuProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const copyTarget = open ? actions.workshopCopy.targetForRow(target) : null;
@@ -88,6 +92,7 @@ export function OrderRowMenu({
       >
         <DiagnosticMenuItems
           target={target}
+          rowId={rowId}
           navigation={actions.diagnostics}
           onSelect={(scope) => {
             pendingAction.current = () => actions.diagnostics.openScope(scope, focusOrigin.current);
@@ -110,6 +115,7 @@ export function OrderRowMenu({
         )}
         <WorkshopUnsubscribeMenuItem
           target={target}
+          rowId={rowId}
           action={actions.workshopUnsubscribe}
           onSelect={(scope) => {
             pendingAction.current = () =>
@@ -123,15 +129,17 @@ export function OrderRowMenu({
 
 function WorkshopUnsubscribeMenuItem({
   target,
+  rowId,
   action,
   onSelect,
 }: {
   target: OrderRowTarget;
+  rowId?: string;
   action: RowWorkshopUnsubscribe;
   onSelect: (scope: WorkshopUnsubscribeScope) => void;
 }) {
   const { t } = useTranslation();
-  const scope = action.scopeForTarget(target);
+  const scope = action.scopeForTarget(target, rowId);
   if (!scope) return null;
   return (
     <>
@@ -146,15 +154,17 @@ function WorkshopUnsubscribeMenuItem({
 
 function DiagnosticMenuItems({
   target,
+  rowId,
   navigation,
   onSelect,
 }: {
   target: OrderDiagnosticTarget;
+  rowId?: string;
   navigation: RowDiagnosticNavigation;
   onSelect: (scope: OrderDiagnosticScope) => void;
 }) {
   const { t } = useTranslation();
-  const scope = navigation.scopeForTarget(target);
+  const scope = navigation.scopeForTarget(target, rowId);
   if (!scope) return null;
   const { actions } = navigation;
   const shortcuts = navigation.ignoreShortcutsForScope(scope);

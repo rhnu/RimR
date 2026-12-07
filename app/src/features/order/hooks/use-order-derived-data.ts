@@ -22,7 +22,6 @@ import {
   type InactiveRenderRow,
 } from '@/features/order/model';
 import { searchOrderRows, type SearchMode } from '../model/list-search';
-import { catalogItemKey } from '@/domain/mods/catalog';
 import { compileSmartModSearch } from '@/domain/mod-list/smart-search';
 import { resolveSourceKey } from '@/domain/mods/identity';
 
@@ -65,7 +64,7 @@ export function useOrderDerivedData({
   const aliases = library?.settings.aliases ?? EMPTY_ALIASES;
   const tagDefs = library?.settings.tagDefs ?? EMPTY_TAG_DEFS;
   const modTags = library?.settings.modTags ?? EMPTY_MOD_TAGS;
-  const inactive = useInactiveMods({
+  const inactiveRows = useInactiveRows({
     mods,
     draft,
     aliases,
@@ -101,17 +100,19 @@ export function useOrderDerivedData({
     () => sourceKeysForRows(activeRows, modByPackageId),
     [activeRows, modByPackageId],
   );
+  const inactiveSourceKeys = useMemo(
+    () => sourceKeysForRows(inactiveRows, modByPackageId),
+    [inactiveRows, modByPackageId],
+  );
 
   return {
     mods,
     modByPackageId,
     modByCatalogKey,
-    sortedInactiveMods: inactive.sortedInactiveMods,
-    inactiveRows: inactive.inactiveRows,
+    inactiveRows,
     activeRows,
     ...status,
-    inactiveCatalogKeys: inactive.inactiveCatalogKeys,
-    inactiveSourceKeys: inactive.inactiveSourceKeys,
+    inactiveSourceKeys,
     visibleActiveEntryIds,
     activeSourceKeys,
   };
@@ -130,7 +131,7 @@ type UseInactiveModsParams = {
   availableSortDirection: SortDirection;
 };
 
-function useInactiveMods({
+function useInactiveRows({
   mods,
   draft,
   aliases,
@@ -141,12 +142,7 @@ function useInactiveMods({
   inactiveSearchMode,
   availableSortKey,
   availableSortDirection,
-}: UseInactiveModsParams): {
-  sortedInactiveMods: ModMetadataDto[];
-  inactiveRows: InactiveRenderRow[];
-  inactiveCatalogKeys: string[];
-  inactiveSourceKeys: (string | null | undefined)[];
-} {
+}: UseInactiveModsParams): InactiveRenderRow[] {
   const orderedRows = useMemo(
     () =>
       buildInactiveRows(draft?.entries ?? [], mods, {
@@ -167,21 +163,10 @@ function useInactiveMods({
       }),
     [aliases, inactiveSearch, modByPackageId, modTags, tagDefs],
   );
-  const inactiveRows = useMemo(
+  return useMemo(
     () => searchOrderRows(orderedRows, search, inactiveSearchMode),
     [orderedRows, search, inactiveSearchMode],
   );
-  return useMemo(() => {
-    const sortedInactiveMods = inactiveRows.flatMap((row) =>
-      row.kind === 'catalog' ? [row.mod] : [],
-    );
-    return {
-      sortedInactiveMods,
-      inactiveRows,
-      inactiveCatalogKeys: sortedInactiveMods.map(catalogItemKey),
-      inactiveSourceKeys: sortedInactiveMods.map((mod) => mod.sourceKey),
-    };
-  }, [inactiveRows]);
 }
 
 function visibleModEntryIds(rows: ReturnType<typeof buildActiveRenderRows>): string[] {
@@ -198,10 +183,11 @@ function visibleModEntryIds(rows: ReturnType<typeof buildActiveRenderRows>): str
  * folders. Prefetching must follow where the mod is now.
  */
 function sourceKeysForRows(
-  rows: ReturnType<typeof buildActiveRenderRows>,
+  rows: readonly (InactiveRenderRow | ReturnType<typeof buildActiveRenderRows>[number])[],
   modByPackageId: Map<string, ModMetadataDto>,
 ) {
   return rows.flatMap((row) => {
+    if (row.kind === 'catalog') return [row.mod.sourceKey];
     if (row.kind === 'entry' && row.entry.kind === 'mod') {
       return [resolveSourceKey(row.entry.identity, modByPackageId)];
     }

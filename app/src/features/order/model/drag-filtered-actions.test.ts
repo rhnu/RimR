@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { modListReducer } from '@/domain/mod-list/reducer';
 import { baseModList, catalogMods, mod } from '@/domain/mod-list/test-fixtures';
 import type { DropEdge } from '@/domain/mod-list/types';
-import { catalogItemKey } from '@/domain/mods/catalog';
 import { resolveOrderDrop, type DropHit } from './drag-actions';
 import { resolveDragSource } from './drag-source';
 import { buildActiveRenderRows } from './selectors';
+import { buildInactiveRows } from './inactive-selectors';
 
 describe('filtered drop placement', () => {
   it('keeps after the first hit and before the next hit on opposite sides of hidden entries', () => {
@@ -23,8 +23,9 @@ describe('filtered drop placement', () => {
       rowId: 'active:entry:group-required',
       edge: 'before',
     });
-    if (!afterFirst || !beforeNext) throw new Error('Expected two anchored drop actions');
-    const entryOrderAfter = (action: typeof afterFirst.action) =>
+    if (!afterFirst?.action || !beforeNext?.action)
+      throw new Error('Expected two anchored drop actions');
+    const entryOrderAfter = (action: NonNullable<typeof afterFirst.action>) =>
       modListReducer(drag.modList, action).entries.map((entry) =>
         entry.kind === 'mod' ? entry.identity.packageId : entry.id,
       );
@@ -132,9 +133,11 @@ describe('filtered drop placement', () => {
 
 function dragInput(modList = baseModList(), activeId = 'inactive:catalog:source:local:c.extra') {
   const source = resolveDragSource(activeId, modList, {
-    modByCatalogKey: new Map(catalogMods.map((item) => [catalogItemKey(item), item])),
-    selectedInactiveCatalogKeys: new Set(),
-    orderedInactiveCatalogKeys: [],
+    inactiveRows: buildInactiveRows(modList.entries, catalogMods, {
+      aliases: [],
+      modByPackageId: new Map(catalogMods.map((item) => [item.packageId, item])),
+    }).map((row, index) => ({ ...row, search: { position: index + 1, matched: false } })),
+    selectedInactiveRowIds: new Set(),
     selectedEntryIds: new Set(),
     visibleActiveEntryIds: [],
   });

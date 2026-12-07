@@ -3,6 +3,7 @@ import { normalizePackageId, resolveLoadId } from '@/domain/mods/identity';
 import { isPackageAddressableMod, modsByLoadId } from '@/domain/mods/catalog';
 import type { ModListDto, ModListEntryDto, ModMetadataDto } from '@/commands';
 import { normalizeModList } from '@/domain/mod-list/normalize';
+import { placeInactiveRows } from '@/domain/mod-list/inactive-placement';
 import {
   moveEntriesAndSetActive,
   moveEntriesToIndexAndSetActive,
@@ -83,6 +84,8 @@ export function modListReducer(
       return addModsToGroup(modList, action.groupId, [action.mod], action.index, generate);
     case 'addModsToGroup':
       return addModsToGroup(modList, action.groupId, action.mods, action.index, generate);
+    case 'placeInactiveRows':
+      return placeInactiveRows(modList, action.items, action.destination, generate);
     case 'removeEntry':
       return removeEntries(modList, [action.entryId]);
     case 'removeEntries':

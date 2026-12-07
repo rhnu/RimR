@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { DragEndEvent, DragMoveEvent, DragOverEvent, DragStartEvent } from '@dnd-kit/core';
-import type { ModListDto } from '@/commands';
+import type { ModListDto, ModMetadataDto } from '@/commands';
 import type { ModListAction } from '@/domain/mod-list/types';
 import { resolveOrderDrop, type DropHit } from '../model/drag-actions';
 import {
@@ -24,6 +24,7 @@ import { useDragPointer, type DragPointer } from './use-drag-pointer';
 type OrderDragInput = DragSelection &
   DragOverlayLabels & {
     draft: ModListDto;
+    modByCatalogKey: Map<string, ModMetadataDto>;
     activeRows: readonly ActiveRenderRow[];
     activeFilter: boolean;
     applyDraft: (action: ModListAction) => void;
@@ -31,7 +32,7 @@ type OrderDragInput = DragSelection &
 
 type DragSession = {
   draft: ModListDto;
-  catalog: DragSelection['modByCatalogKey'];
+  catalog: OrderDragInput['modByCatalogKey'];
   source: DragSource | null;
   pointerId: number | undefined;
   keyboardPoint: { x: number; y: number } | null;
@@ -97,7 +98,7 @@ export function useOrderDrag(input: OrderDragInput): OrderDrag {
     const samePlacement =
       finalDrop?.targetId === started?.drop?.targetId && finalDrop?.edge === started?.drop?.edge;
     clearDrag();
-    if (finalDrop && (!started?.filtered || samePlacement)) applyDraft(finalDrop.action);
+    if (finalDrop?.action && (!started?.filtered || samePlacement)) applyDraft(finalDrop.action);
   }
 
   function clearDrag(): void {
@@ -135,7 +136,13 @@ function resolveCurrentDrop(
     return null;
   }
   if (started.filtered !== activeFilter) return null;
-  if (started.source.kind === 'catalog' && started.catalog !== modByCatalogKey) return null;
+  const source = started.source;
+  if (
+    started.catalog !== modByCatalogKey &&
+    (source.kind === 'catalog' ||
+      (source.kind === 'inactive-selection' && source.rows.some((row) => row.kind === 'catalog')))
+  )
+    return null;
 
   const currentPointer = pointer?.id === started.pointerId ? pointer : null;
   if (started.filtered && started.pointerId === undefined && event) {

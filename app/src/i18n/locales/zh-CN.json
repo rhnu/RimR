@@ -269,6 +269,8 @@
     "searchNext": "下一项匹配",
     "searchPosition": "第 {{current}} 项匹配，共 {{total}} 项",
     "activateChildInOriginalGroup": "在原分组中启用",
+    "activateChildrenInOriginalGroups": "分别在原分组中启用",
+    "cannotDropSelection": "无法将所选模组放到这里",
     "dropBeforeGroup": "放在分组之前",
     "dropAfterGroup": "放在分组之后",
     "sort": {

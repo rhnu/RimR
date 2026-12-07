@@ -53,7 +53,7 @@ export function addModsToGroup(
   });
 }
 
-function newLoadableMods(modList: ModListDto, mods: ModMetadataDto[]) {
+export function newLoadableMods(modList: ModListDto, mods: ModMetadataDto[]) {
   const introduced = new Set(allStructuredPackages(modList.entries).map(normalizePackageId));
   return mods.filter(isPackageAddressableMod).filter((mod) => {
     const loadId = normalizePackageId(mod.loadId);

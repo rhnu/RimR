@@ -2,8 +2,7 @@ import { useTranslation } from 'react-i18next';
 import type { ModListEntryDto, ModMetadataDto, DisplayAliasDto } from '@/commands';
 import { ModTypeIcon } from '@/components/mod/mod-type-icon';
 import { confirmedSource, labelForIdentity } from '@/domain/mods/identity';
-import type { Selection } from '@/features/order/types';
-import type { WarmFileInfo } from '@/features/order/ui/rows/row-types';
+import type { ActiveEntryRowProps, WarmFileInfo } from '@/features/order/ui/rows/row-types';
 import { ModLoadSource } from './mod-load-source';
 import { ListSearchRowName, type RowSearchProps } from '../list-search';
 
@@ -14,11 +13,7 @@ type ActiveEntryContentProps = {
   modByPackageId: Map<string, ModMetadataDto>;
   searchState: RowSearchProps['searchState'];
   onWarmFileInfo: WarmFileInfo;
-  onSelect: (
-    entry: ModListEntryDto,
-    selection: Selection,
-    event?: React.MouseEvent<HTMLButtonElement>,
-  ) => void;
+  onSelect: ActiveEntryRowProps['onSelect'];
 };
 
 export function ActiveEntryContent(props: ActiveEntryContentProps) {
@@ -48,7 +43,7 @@ function ModEntryContent({
         className="h-full min-w-0 flex-1 truncate text-left text-sm font-medium"
         onPointerDown={() => onWarmFileInfo(confirmedSource(mod)?.sourceKey, true)}
         onFocus={() => onWarmFileInfo(confirmedSource(mod)?.sourceKey, true)}
-        onClick={(event) => onSelect(entry, { kind: 'mod', identity: entry.identity }, event)}
+        onClick={(event) => onSelect(entry, event)}
       >
         <ListSearchRowName state={searchState}>
           {labelForIdentity(entry.identity, aliases, modByPackageId)}
@@ -69,7 +64,7 @@ function GroupEntryContent({
     <button
       type="button"
       className="h-full min-w-0 flex-1 truncate text-left text-sm font-medium"
-      onClick={(event) => onSelect(entry, { kind: 'group', entryId: entry.id }, event)}
+      onClick={(event) => onSelect(entry, event)}
     >
       <ListSearchRowName state={searchState}>{entry.name}</ListSearchRowName>
       <span className="ml-2 text-xs text-muted-foreground">
@@ -88,7 +83,7 @@ function SeparatorEntryContent({
     <button
       type="button"
       className="h-full min-w-0 flex-1 truncate text-left text-sm font-semibold text-muted-foreground"
-      onClick={(event) => onSelect(entry, { kind: 'separator', entryId: entry.id }, event)}
+      onClick={(event) => onSelect(entry, event)}
     >
       <ListSearchRowName state={searchState}>{entry.title}</ListSearchRowName>
     </button>

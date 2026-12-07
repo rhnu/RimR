@@ -1,6 +1,7 @@
 import type {
   DisplayAliasDto,
   ModIdentityDto,
+  ModListEntryDto,
   ModMetadataDto,
   ModTagBindingDto,
   TagDefDto,
@@ -51,24 +52,47 @@ export function dragOverlayForSource(
   if (!source) return null;
   if (source.kind === 'catalog') {
     const lead = source.mods[0] ?? source.grabbed;
-    const count = Math.max(source.mods.length, 1);
-    return lead
-      ? modOverlay(
-          identityForMod(lead),
-          displayName(lead, labels.aliases),
-          count,
-          lead.hasAssemblies,
-          labels,
-        )
-      : { label: source.catalogKey, count };
+    return catalogModOverlay(lead, Math.max(source.mods.length, 1), labels);
   }
   if (source.kind === 'child') return installedModOverlay(source.child.identity, 1, labels);
+  if (source.kind === 'inactive-children') {
+    const [lead] = source.children;
+    return lead ? installedModOverlay(lead.identity, source.children.length, labels) : null;
+  }
+  if (source.kind === 'inactive-selection') {
+    const [lead] = source.rows;
+    if (!lead) return null;
+    const count = source.rows.length;
+    if (lead.kind === 'catalog') return catalogModOverlay(lead.mod, count, labels);
+    if (lead.kind === 'child') return installedModOverlay(lead.child.identity, count, labels);
+    return entryOverlay(lead.entry, count, labels);
+  }
   const [lead] = source.entries;
-  if (!lead) return null;
-  const count = source.entries.length;
+  return lead ? entryOverlay(lead, source.entries.length, labels) : null;
+}
+
+function entryOverlay(
+  lead: ModListEntryDto,
+  count: number,
+  labels: DragOverlayLabels,
+): DragOverlayState {
   if (lead.kind === 'group') return { label: lead.name, count, icon: { kind: 'group' } };
   if (lead.kind === 'separator') return { label: lead.title, count };
   return installedModOverlay(lead.identity, count, labels);
+}
+
+function catalogModOverlay(
+  mod: ModMetadataDto,
+  count: number,
+  labels: DragOverlayLabels,
+): DragOverlayState {
+  return modOverlay(
+    identityForMod(mod),
+    displayName(mod, labels.aliases),
+    count,
+    mod.hasAssemblies,
+    labels,
+  );
 }
 
 function installedModOverlay(

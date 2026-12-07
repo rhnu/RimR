@@ -20,7 +20,7 @@ export type SelectionClickModifiers = {
 
 export type SelectionUpdate = {
   selected: Set<string>;
-  anchorId: string;
+  anchorId: string | null;
 };
 
 type ActiveRow =
@@ -74,10 +74,6 @@ export function canCreateActiveGroup(selectedEntryIds: Set<string>): boolean {
   return selectedEntryIds.size >= 2;
 }
 
-export function canCreateInactiveGroup(selectedPackageIds: Set<string>): boolean {
-  return selectedPackageIds.size > 0;
-}
-
 export function activeModEntryIds(entries: ModListEntryDto[]): string[] {
   return entries.filter((entry) => entry.kind === 'mod').map((entry) => entry.id);
 }
@@ -98,6 +94,18 @@ export function buildActiveRenderRows(
 export function pruneSelection(selected: Set<string>, visibleIds: string[]): Set<string> {
   const visible = new Set(visibleIds);
   return new Set([...selected].filter((id) => visible.has(id)));
+}
+
+export function retainVisibleSelection(
+  selection: SelectionUpdate,
+  visibleIds: string[],
+): SelectionUpdate {
+  const selected = pruneSelection(selection.selected, visibleIds);
+  const anchorId =
+    selection.anchorId && visibleIds.includes(selection.anchorId) ? selection.anchorId : null;
+  return selected.size === selection.selected.size && anchorId === selection.anchorId
+    ? selection
+    : { selected, anchorId };
 }
 
 export function selectedDragIds(grabbedId: string, selected: Set<string>): string[] {

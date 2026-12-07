@@ -270,6 +270,8 @@
     "searchNext": "Next match",
     "searchPosition": "Match {{current}} of {{total}}",
     "activateChildInOriginalGroup": "Enable in its original group",
+    "activateChildrenInOriginalGroups": "Enable in their original groups",
+    "cannotDropSelection": "Cannot drop this selection here",
     "dropBeforeGroup": "Place before the group",
     "dropAfterGroup": "Place after the group",
     "sort": {

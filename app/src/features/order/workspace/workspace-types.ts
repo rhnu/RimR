@@ -1,4 +1,4 @@
-import type { MouseEvent, RefCallback } from 'react';
+import type { RefCallback } from 'react';
 import type {
   CollisionDetection,
   DragEndEvent,
@@ -21,7 +21,11 @@ import type {
 import type { ModListAction, GameSyncResult } from '@/domain/mod-list/types';
 import type { DiagnosticState } from '@/domain/diagnostics/suppression';
 import type { AvailableModSortKey, SortDirection } from '@/domain/mods/available-mods';
-import type { ActiveRenderRow, InactiveRenderRow } from '../model/selectors';
+import type {
+  ActiveRenderRow,
+  InactiveRenderRow,
+  SelectionClickModifiers,
+} from '../model/selectors';
 import type { SearchMode } from '../model/list-search';
 import type { DropIndicatorStore } from '../hooks/drop-indicator-store';
 import type { DragOverlayState } from '../model/drag-overlay';
@@ -73,14 +77,12 @@ export type OrderDerived = {
   mods: ModMetadataDto[];
   modByPackageId: Map<string, ModMetadataDto>;
   modByCatalogKey: Map<string, ModMetadataDto>;
-  sortedInactiveMods: ModMetadataDto[];
   inactiveRows: InactiveRenderRow[];
   activeRows: ActiveRenderRow[];
   diagnostics: DiagnosticState;
   activeCount: number;
   draftActiveModsKey: string;
   gameActiveModsKey: string;
-  inactiveCatalogKeys: string[];
   inactiveSourceKeys: (string | null | undefined)[];
   visibleActiveEntryIds: string[];
   activeSourceKeys: (string | null | undefined)[];
@@ -95,16 +97,12 @@ export type OrderPreview = {
 export type OrderSelection = {
   selection: Selection;
   selectedEntryIds: Set<string>;
-  selectedInactiveCatalogKeys: Set<string>;
+  selectedInactiveRowIds: Set<string>;
+  selectedInactiveRows: InactiveRenderRow[];
+  inactiveModsForNewGroup: ModMetadataDto[];
   resetSelections: () => void;
-  selectInactiveMod: (mod: ModMetadataDto, event: MouseEvent<HTMLButtonElement>) => void;
-  selectActiveEntry: (
-    entry: ModListEntryDto,
-    selectedEntry: Selection,
-    event?: MouseEvent<HTMLButtonElement>,
-  ) => void;
-  ensureInactiveSelected: (mod: ModMetadataDto) => void;
-  ensureActiveSelected: (entry: ModListEntryDto) => void;
+  selectInactiveRow: (row: InactiveRenderRow, modifiers?: SelectionClickModifiers) => void;
+  selectActiveEntry: (entry: ModListEntryDto, modifiers?: SelectionClickModifiers) => void;
   selectGroupChild: (child: ModListGroupChildDto) => void;
 };
 export type OrderCommands = {

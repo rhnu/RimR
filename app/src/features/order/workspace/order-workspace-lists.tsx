@@ -1,14 +1,14 @@
 import { useMemo } from 'react';
-import type { ModIdentityDto, ModListDto } from '@/commands';
+import type { ModIdentityDto } from '@/commands';
 import { useTagCommands } from '@/features/library/hooks/use-tag-commands';
-import { catalogItemKey, isPackageAddressableMod } from '@/domain/mods/catalog';
 import {
   canCreateActiveGroup,
-  canCreateInactiveGroup,
   selectedActiveModIdentities,
   selectedInactiveModIdentities,
 } from '../model';
-import type { createDiagnosticTargets, OrderDiagnosticTarget } from '../model/diagnostic-targets';
+import type { createDiagnosticTargets } from '../model/diagnostic-targets';
+import { inactiveRowTarget } from '../model/inactive-selection';
+import type { OrderRowTarget } from '../types';
 import { workshopUnsubscribeScope } from '../model/workshop-unsubscribe';
 import { workshopCopyTargetForRow, type OpenWorkshopCopy } from '../model/workshop-copy';
 import { ActiveModsPanel } from '../ui/active-mods-panel';
@@ -27,18 +27,9 @@ import type {
 
 type OrderListsProps = {
   settings: OrderModSettings;
-  entries: ModListDto['entries'];
   selection: OrderSelection;
   filters: OrderFilters;
-  derived: Pick<
-    OrderDerived,
-    | 'activeRows'
-    | 'activeCount'
-    | 'inactiveRows'
-    | 'sortedInactiveMods'
-    | 'modByPackageId'
-    | 'modByCatalogKey'
-  >;
+  derived: Pick<OrderDerived, 'activeRows' | 'activeCount' | 'inactiveRows' | 'modByPackageId'>;
   preview: OrderPreview;
   edit: OrderEditActions;
   dropIndicatorStore: OrderDrag['dropIndicatorStore'];
@@ -59,7 +50,7 @@ export function OrderWorkspaceLists(props: OrderListsProps) {
   );
   return (
     <>
-      <WorkspaceInactiveList {...props} rowProps={rows} selectedActiveTags={selectedActiveTags} />
+      <WorkspaceInactiveList {...props} rowProps={rows} />
       <WorkspaceActiveList {...props} rowProps={rows} selectedActiveTags={selectedActiveTags} />
     </>
   );
@@ -67,7 +58,6 @@ export function OrderWorkspaceLists(props: OrderListsProps) {
 
 function useRowMenuActions({
   settings,
-  entries,
   selection,
   derived,
   diagnostics,
@@ -77,20 +67,25 @@ function useRowMenuActions({
   onOpenWorkshopCopy,
 }: OrderListsProps) {
   const { aliases } = settings;
-  const { selectedEntryIds, selectedInactiveCatalogKeys } = selection;
-  const { activeRows, sortedInactiveMods, modByPackageId, modByCatalogKey } = derived;
-  return useMemo<OrderRowMenuActions>(
-    () => ({
+  const { selectedEntryIds, selectedInactiveRowIds, selectedInactiveRows } = selection;
+  const { activeRows, modByPackageId } = derived;
+  return useMemo<OrderRowMenuActions>(() => {
+    const inactiveTargets = selectedInactiveRows.map(inactiveRowTarget);
+    const activeTargets = activeRows.flatMap((row): OrderRowTarget[] =>
+      row.kind === 'entry' && selectedEntryIds.has(row.entryId)
+        ? [{ kind: 'entry', entry: row.entry }]
+        : [],
+    );
+    function selectedTargetsForMenu(target: OrderRowTarget, rowId?: string) {
+      if (rowId !== undefined) return selectedInactiveRowIds.has(rowId) ? inactiveTargets : [];
+      return target.kind === 'entry' && selectedEntryIds.has(target.entry.id) ? activeTargets : [];
+    }
+    return {
       diagnostics: {
-        scopeForTarget: (target: OrderDiagnosticTarget) => {
+        scopeForTarget: (target, rowId) => {
           const scope = diagnostics.scopeForTarget(
             target,
-            {
-              entryIds: selectedEntryIds,
-              catalogKeys: selectedInactiveCatalogKeys,
-              entries,
-              catalog: modByCatalogKey,
-            },
+            target.kind === 'source' ? [] : selectedTargetsForMenu(target, rowId),
             aliases,
           );
           return scope && diagnostics.forScope(scope).length > 0 ? scope : null;
@@ -100,12 +95,9 @@ function useRowMenuActions({
         actions: diagnosticActions,
       },
       workshopUnsubscribe: {
-        scopeForTarget: (target) =>
+        scopeForTarget: (target, rowId) =>
           workshopUnsubscribeScope(target, {
-            activeRows,
-            sortedInactiveMods,
-            selectedEntryIds,
-            selectedInactiveCatalogKeys,
+            selectedTargets: selectedTargetsForMenu(target, rowId),
             modByPackageId,
             aliases,
           }),
@@ -115,23 +107,20 @@ function useRowMenuActions({
         targetForRow: (target) => workshopCopyTargetForRow(target, modByPackageId),
         open: onOpenWorkshopCopy,
       },
-    }),
-    [
-      diagnostics,
-      selectedEntryIds,
-      selectedInactiveCatalogKeys,
-      entries,
-      modByCatalogKey,
-      aliases,
-      onOpenDiagnosticScope,
-      diagnosticActions,
-      activeRows,
-      sortedInactiveMods,
-      modByPackageId,
-      onOpenWorkshopUnsubscribe,
-      onOpenWorkshopCopy,
-    ],
-  );
+    };
+  }, [
+    diagnostics,
+    selectedEntryIds,
+    selectedInactiveRowIds,
+    selectedInactiveRows,
+    aliases,
+    onOpenDiagnosticScope,
+    diagnosticActions,
+    activeRows,
+    modByPackageId,
+    onOpenWorkshopUnsubscribe,
+    onOpenWorkshopCopy,
+  ]);
 }
 
 function useListRows(props: OrderListsProps) {
@@ -158,37 +147,14 @@ function useListRows(props: OrderListsProps) {
 
 type ListProps = OrderListsProps & {
   rowProps: ReturnType<typeof useListRows>;
-  selectedActiveTags: ModIdentityDto[];
 };
 
-function WorkspaceInactiveList({
-  derived,
-  selection,
-  filters,
-  edit,
-  rowProps,
-  selectedActiveTags,
-}: ListProps) {
-  const { sortedInactiveMods } = derived;
-  const { selectedInactiveCatalogKeys } = selection;
+function WorkspaceInactiveList({ derived, selection, filters, edit, rowProps }: ListProps) {
+  const { modByPackageId } = derived;
+  const { selectedInactiveRowIds, selectedInactiveRows, inactiveModsForNewGroup } = selection;
   const selectedInactiveTags = useMemo(
-    () => selectedInactiveModIdentities(sortedInactiveMods, selectedInactiveCatalogKeys),
-    [sortedInactiveMods, selectedInactiveCatalogKeys],
-  );
-  const canGroupInactive = useMemo(
-    () =>
-      canCreateInactiveGroup(
-        new Set(
-          sortedInactiveMods
-            .filter(
-              (mod) =>
-                selectedInactiveCatalogKeys.has(catalogItemKey(mod)) &&
-                isPackageAddressableMod(mod),
-            )
-            .map(catalogItemKey),
-        ),
-      ),
-    [sortedInactiveMods, selectedInactiveCatalogKeys],
+    () => selectedInactiveModIdentities(selectedInactiveRows, modByPackageId),
+    [selectedInactiveRows, modByPackageId],
   );
   return (
     <InactiveModsPanel
@@ -196,10 +162,9 @@ function WorkspaceInactiveList({
       rows={derived.inactiveRows}
       mode={filters.inactiveSearchMode}
       onModeChange={filters.setInactiveSearchMode}
-      selectedCatalogKeys={selectedInactiveCatalogKeys}
+      selectedInactiveRowIds={selectedInactiveRowIds}
       selectedInactiveTagIdentities={selectedInactiveTags}
-      selectedActiveTagIdentities={selectedActiveTags}
-      canCreateGroup={canGroupInactive}
+      canCreateGroup={inactiveModsForNewGroup.length > 0}
       filters={{
         search: filters.inactiveSearch,
         sortKey: filters.availableSortKey,
@@ -208,15 +173,10 @@ function WorkspaceInactiveList({
         onSortKeyChange: filters.setAvailableSortKey,
         onToggleSortDirection: filters.toggleAvailableSortDirection,
       }}
-      onSelect={selection.selectInactiveMod}
-      onSelectEntry={selection.selectActiveEntry}
-      onSelectChild={selection.selectGroupChild}
-      onContextOpen={selection.ensureInactiveSelected}
-      onContextOpenEntry={selection.ensureActiveSelected}
+      onSelect={selection.selectInactiveRow}
       onAdd={edit.addInactiveMod}
       onActivateEntry={edit.activateInactiveEntry}
       onActivateChild={edit.activateInactiveChild}
-      onDoubleClick={edit.addInactiveMod}
       onRenameGroup={edit.renameActiveGroup}
       onCreateGroup={edit.createInactiveGroupDialog}
       onEditAlias={edit.editInactiveAlias}
@@ -233,7 +193,7 @@ function WorkspaceActiveList({
   dropIndicatorStore,
   rowProps,
   selectedActiveTags,
-}: ListProps) {
+}: ListProps & { selectedActiveTags: ModIdentityDto[] }) {
   const { selectedEntryIds } = selection;
   return (
     <ActiveModsPanel
@@ -249,7 +209,7 @@ function WorkspaceActiveList({
       canCreateGroup={canCreateActiveGroup(selectedEntryIds)}
       dropIndicatorStore={dropIndicatorStore}
       onSelectEntry={selection.selectActiveEntry}
-      onContextOpen={selection.ensureActiveSelected}
+      onContextOpen={selection.selectActiveEntry}
       onRemove={edit.removeActiveEntry}
       onDoubleClickEntry={edit.handleActiveDoubleClick}
       onUngroup={edit.ungroupActiveEntry}

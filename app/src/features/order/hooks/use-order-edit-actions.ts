@@ -30,8 +30,7 @@ type UseOrderEditActionsParams = {
   setDialog: (dialog: OrderDialog) => void;
   draft: ModListDto | null;
   selectedEntryIds: Set<string>;
-  selectedInactiveCatalogKeys: Set<string>;
-  sortedInactiveMods: ModMetadataDto[];
+  inactiveModsForNewGroup: ModMetadataDto[];
   modByPackageId: Map<string, ModMetadataDto>;
   aliases: DisplayAliasDto[];
   applyDraft: (action: ModListAction) => void;
@@ -48,8 +47,7 @@ export function useOrderEditActions({
   setDialog,
   draft,
   selectedEntryIds,
-  selectedInactiveCatalogKeys,
-  sortedInactiveMods,
+  inactiveModsForNewGroup,
   modByPackageId,
   aliases,
   applyDraft,
@@ -67,8 +65,7 @@ export function useOrderEditActions({
   draftRef.current = draft;
   const handleCreateGroupFromInactive = useCreateGroupFromInactive({
     draftRef,
-    selectedInactiveCatalogKeys,
-    sortedInactiveMods,
+    inactiveModsForNewGroup,
     applyDraft,
     resetSelections,
   });

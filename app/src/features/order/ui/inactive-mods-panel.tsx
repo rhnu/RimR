@@ -1,10 +1,8 @@
-import type { ComponentProps, MouseEvent } from 'react';
+import type { ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import type {
   DisplayAliasDto,
   ModIdentityDto,
-  ModListEntryDto,
-  ModListGroupChildDto,
   ModMetadataDto,
   ModTagBindingDto,
   SteamWorkshopOpenTarget,
@@ -14,40 +12,32 @@ import { DroppablePanel } from '@/features/order/ui/panels';
 import { InactiveModRow } from './rows/inactive-mod-row';
 import { InactivePanelActions } from '@/features/order/ui/inactive-panel-actions';
 import { InactiveChildRow, InactiveEntryRow } from '@/features/order/ui/inactive-structured-rows';
-import { tagTargetsForEntry, tagTargetsForIdentity } from '@/features/order/model';
-import { catalogItemKey, isPackageAddressableMod } from '@/domain/mods/catalog';
+import { isPackageAddressableMod } from '@/domain/mods/catalog';
 import type { InactiveRenderRow } from '@/features/order/model';
-import { displayName, identityForMod } from '@/domain/mods/identity';
-import type { Selection } from '@/features/order/types';
+import { displayName } from '@/domain/mods/identity';
 import { INACTIVE_DROP_ID } from '@/features/order/dnd-ids';
 import type { DiagnosticItem } from '@/domain/diagnostics/suppression';
 import type { OrderDiagnosticTarget } from '../model/diagnostic-targets';
 import type { SearchMode } from '../model/list-search';
 import type { OrderRowMenuActions } from './order-row-menu';
+import type { InactiveRowSelectionProps } from './rows/row-types';
+import type { OrderSelection } from '../workspace/workspace-types';
 import { ListSearchControls, useListSearch, type RowSearchProps } from './list-search';
 
 type RowProps = {
   aliases: DisplayAliasDto[];
   tagDefs: TagDefDto[];
   modTags: ModTagBindingDto[];
-  selectedCatalogKeys: Set<string>;
+  selectedInactiveRowIds: ReadonlySet<string>;
+  selectedInactiveTagIdentities: ModIdentityDto[];
   canCreateGroup: boolean;
   diagnosticsForTarget: (target: OrderDiagnosticTarget) => DiagnosticItem[];
   rowMenu: OrderRowMenuActions;
   modByPackageId: Map<string, ModMetadataDto>;
-  onSelect: (mod: ModMetadataDto, event: MouseEvent<HTMLButtonElement>) => void;
-  onSelectEntry: (
-    entry: ModListEntryDto,
-    selection: Selection,
-    event?: MouseEvent<HTMLButtonElement>,
-  ) => void;
-  onSelectChild: (child: ModListGroupChildDto) => void;
-  onContextOpen: (mod: ModMetadataDto) => void;
-  onContextOpenEntry: (entry: ModListEntryDto) => void;
+  onSelect: OrderSelection['selectInactiveRow'];
   onAdd: (mod: ModMetadataDto) => void;
   onActivateEntry: (entryId: string) => void;
   onActivateChild: (groupId: string, childId: string) => void;
-  onDoubleClick: (mod: ModMetadataDto) => void;
   onRenameGroup: (entryId: string, name: string) => void;
   onCreateGroup: () => void;
   onEditAlias: (mod: ModMetadataDto) => void;
@@ -65,8 +55,6 @@ type RowProps = {
 
 export type InactiveModsPanelProps = RowProps & {
   rows: InactiveRenderRow[];
-  selectedInactiveTagIdentities: ModIdentityDto[];
-  selectedActiveTagIdentities: ModIdentityDto[];
   filters: Omit<ComponentProps<typeof InactivePanelActions>, 'navigation'>;
   mode: SearchMode;
   onModeChange: (mode: SearchMode) => void;
@@ -118,31 +106,51 @@ export function InactiveModsPanel({
 type InactivePanelRowProps = RowProps &
   RowSearchProps & {
     row: InactiveRenderRow;
-    selectedInactiveTagIdentities: ModIdentityDto[];
-    selectedActiveTagIdentities: ModIdentityDto[];
   };
+
+type RowInteraction = {
+  rowSelection: InactiveRowSelectionProps;
+  tagTargetIdentities: ModIdentityDto[];
+};
 
 function InactivePanelRow(props: InactivePanelRowProps) {
   const { row } = props;
+  const selected = props.selectedInactiveRowIds.has(row.id);
+  const interaction: RowInteraction = {
+    rowSelection: {
+      selected,
+      onSelect: (event) => props.onSelect(row, event),
+      onContextOpen: () => props.onSelect(row),
+      onDoubleClick: (event) => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+        if (row.kind === 'entry') props.onActivateEntry(row.entryId);
+        if (row.kind === 'child') props.onActivateChild(row.groupId, row.child.id);
+        if (row.kind === 'catalog' && isPackageAddressableMod(row.mod)) props.onAdd(row.mod);
+      },
+    },
+    tagTargetIdentities: selected ? props.selectedInactiveTagIdentities : [],
+  };
   if (row.kind === 'catalog') {
-    return <CatalogInactivePanelRow {...props} row={row} />;
+    return <CatalogInactivePanelRow {...props} {...interaction} row={row} />;
   }
   if (row.kind === 'entry') {
-    return <StructuredInactiveEntryPanelRow {...props} row={row} />;
+    return <StructuredInactiveEntryPanelRow {...props} {...interaction} row={row} />;
   }
-  return <StructuredInactiveChildPanelRow {...props} row={row} />;
+  return <StructuredInactiveChildPanelRow {...props} {...interaction} row={row} />;
 }
 
 function CatalogInactivePanelRow({
   row,
-  selectedInactiveTagIdentities,
+  rowSelection,
+  tagTargetIdentities,
   ...props
-}: InactivePanelRowProps & { row: Extract<InactiveRenderRow, { kind: 'catalog' }> }) {
-  const identity = identityForMod(row.mod);
-  const itemKey = catalogItemKey(row.mod);
+}: InactivePanelRowProps &
+  RowInteraction & { row: Extract<InactiveRenderRow, { kind: 'catalog' }> }) {
   const canAdd = isPackageAddressableMod(row.mod);
   return (
     <InactiveModRow
+      {...rowSelection}
+      rowId={row.id}
       diagnostics={props.diagnosticsForTarget({ kind: 'catalog', mod: row.mod })}
       rowMenu={props.rowMenu}
       mod={row.mod}
@@ -151,15 +159,11 @@ function CatalogInactivePanelRow({
       searchPosition={props.searchPosition}
       tagDefs={props.tagDefs}
       modTags={props.modTags}
-      tagTargetIdentities={tagTargetsForIdentity(identity, selectedInactiveTagIdentities)}
-      selected={props.selectedCatalogKeys.has(itemKey)}
+      tagTargetIdentities={tagTargetIdentities}
       canAdd={canAdd}
       canCreateGroup={props.canCreateGroup}
       onWarmFileInfo={props.onWarmFileInfo}
-      onSelect={props.onSelect}
-      onContextOpen={props.onContextOpen}
       onAdd={props.onAdd}
-      onDoubleClick={props.onDoubleClick}
       onCreateGroup={props.onCreateGroup}
       onEditAlias={props.onEditAlias}
       onOpenModFolder={props.onOpenModFolder}
@@ -176,11 +180,14 @@ function CatalogInactivePanelRow({
 
 function StructuredInactiveEntryPanelRow({
   row,
-  selectedActiveTagIdentities,
+  rowSelection,
+  tagTargetIdentities,
   ...props
-}: InactivePanelRowProps & { row: Extract<InactiveRenderRow, { kind: 'entry' }> }) {
+}: InactivePanelRowProps &
+  RowInteraction & { row: Extract<InactiveRenderRow, { kind: 'entry' }> }) {
   return (
     <InactiveEntryRow
+      {...rowSelection}
       row={row}
       searchState={props.searchState}
       searchPosition={props.searchPosition}
@@ -188,18 +195,11 @@ function StructuredInactiveEntryPanelRow({
       aliases={props.aliases}
       tagDefs={props.tagDefs}
       modTags={props.modTags}
-      tagTargetIdentities={tagTargetsForEntry(
-        row.entry,
-        selectedActiveTagIdentities,
-        props.modByPackageId,
-      )}
+      tagTargetIdentities={tagTargetIdentities}
       modByPackageId={props.modByPackageId}
       onWarmFileInfo={props.onWarmFileInfo}
-      onSelect={props.onSelectEntry}
-      onContextOpen={props.onContextOpenEntry}
       onRenameGroup={props.onRenameGroup}
       onAddActive={props.onActivateEntry}
-      onDoubleClick={props.onActivateEntry}
       onEditAlias={props.onEditActiveAlias}
       onOpenModFolder={props.onOpenModFolder}
       onOpenSteamWorkshopPage={props.onOpenSteamWorkshopPage}
@@ -215,10 +215,14 @@ function StructuredInactiveEntryPanelRow({
 
 function StructuredInactiveChildPanelRow({
   row,
+  rowSelection,
+  tagTargetIdentities,
   ...props
-}: InactivePanelRowProps & { row: Extract<InactiveRenderRow, { kind: 'child' }> }) {
+}: InactivePanelRowProps &
+  RowInteraction & { row: Extract<InactiveRenderRow, { kind: 'child' }> }) {
   return (
     <InactiveChildRow
+      {...rowSelection}
       row={row}
       searchState={props.searchState}
       searchPosition={props.searchPosition}
@@ -228,9 +232,8 @@ function StructuredInactiveChildPanelRow({
       modTags={props.modTags}
       modByPackageId={props.modByPackageId}
       onWarmFileInfo={props.onWarmFileInfo}
-      onSelect={props.onSelectChild}
+      tagTargetIdentities={tagTargetIdentities}
       onAddActive={props.onActivateChild}
-      onDoubleClick={props.onActivateChild}
       onEditAlias={props.onEditActiveAlias}
       onOpenModFolder={props.onOpenModFolder}
       onOpenSteamWorkshopPage={props.onOpenSteamWorkshopPage}
