@@ -34,9 +34,6 @@
   --color-launch-hover: oklch(0.527 0.154 150.069);
   --color-launch-foreground: oklch(1 0 0);
   --color-overlay: oklch(0 0 0 / 50%);
-  --color-splash-background: hsl(0 0% 45%);
-  --color-splash-foreground: oklch(1 0 0);
-  --color-splash-track: color-mix(in oklab, var(--color-splash-foreground) 25%, transparent);
 
   --spacing-scrollbar: 5px;
 

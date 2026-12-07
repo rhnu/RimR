@@ -4,37 +4,24 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>RimR</title>
-    <link rel="stylesheet" href="/src/styles.css" />
     <style>
-      .rimr-loader-screen {
+      .rimr-startup-background {
         position: fixed;
         inset: 0;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        background-color: var(--color-splash-background);
+        background-color: #fff;
       }
-      .rimr-loader {
-        width: 36px;
-        height: 36px;
-        border: 3px solid var(--color-splash-track);
-        border-top-color: var(--color-splash-foreground);
-        border-radius: 50%;
-        animation: rimr-spin 0.8s linear infinite;
-      }
-      @keyframes rimr-spin {
-        to {
-          transform: rotate(360deg);
+      @media (prefers-color-scheme: dark) {
+        .rimr-startup-background {
+          background-color: #0a0a0a;
         }
       }
     </style>
+    <link rel="stylesheet" href="/src/styles.css" />
   </head>
 
   <body>
     <div id="root">
-      <div class="rimr-loader-screen">
-        <div class="rimr-loader" role="status" aria-label="Loading"></div>
-      </div>
+      <div class="rimr-startup-background"></div>
     </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
