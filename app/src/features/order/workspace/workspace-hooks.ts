@@ -11,13 +11,13 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import type { CatalogSnapshotDto, ModListDto, SteamWorkshopOpenTarget } from '@/commands';
 import { useOrderDraftStore } from '@/stores/order-draft-store';
+import { useOrderSearchModeStore } from '@/stores/order-search-mode-store';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 import { useOpenModFolder, useOpenSteamWorkshopPage } from '@/queries/native';
 import { queryKeys } from '@/queries/keys';
 import { buildApplyProjection, buildOrderDiff } from '@/domain/mod-list/diff';
 import { useOrderSync } from '@/features/order/hooks/use-order-sync';
 import type { OrderDialog } from '@/features/order/types';
-import type { SearchMode } from '../model/list-search';
 
 import type {
   OrderWorkspaceData,
@@ -34,8 +34,7 @@ export function useOrderFilters(): OrderFilters {
     useState<OrderFilters['availableSortDirection']>('asc');
   const [inactiveSearch, setInactiveSearch] = useState('');
   const [activeSearch, setActiveSearch] = useState('');
-  const [inactiveSearchMode, setInactiveSearchMode] = useState<SearchMode>('filter');
-  const [activeSearchMode, setActiveSearchMode] = useState<SearchMode>('filter');
+  const searchModes = useOrderSearchModeStore();
   const toggleAvailableSortDirection = useCallback(() => {
     setAvailableSortDirection((direction) => (direction === 'asc' ? 'desc' : 'asc'));
   }, []);
@@ -46,12 +45,9 @@ export function useOrderFilters(): OrderFilters {
     toggleAvailableSortDirection,
     inactiveSearch,
     setInactiveSearch,
-    inactiveSearchMode,
-    setInactiveSearchMode,
     activeSearch,
     setActiveSearch,
-    activeSearchMode,
-    setActiveSearchMode,
+    ...searchModes,
   };
 }
 

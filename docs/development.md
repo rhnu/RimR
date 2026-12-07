@@ -90,18 +90,18 @@ current 仓储只读写当前命名空间。legacy 只解码旧配置、旧库�
 
 前端使用 React、TypeScript、TanStack Query／Router、Zustand、Tailwind、Radix 与 dnd-kit。`app` 组装启动、路由与全局操作。`commands` 封装 IPC 和桌面插件。`queries` 持有服务数据，并负责请求、缓存和失效。`features` 组织具体用例，把视图所需的数据和动作传给布局与展示组件。`components` 提供共享组件及其自身的交互。
 
-| 数据                           | 唯一归属                            |
-| ------------------------------ | ----------------------------------- |
-| 配置、库、扫描结果和日志       | Query                               |
-| 主题与语言                     | `stores` 中的 Zustand persist store |
-| 跨页排序草稿、对话框和操作意图 | `stores` 中的会话 store             |
-| 设置路径草稿                   | 初始设置和设置共用的路径编辑会话    |
-| 选择、筛选和拖放反馈           | 排序工作区内的交互状态              |
-| 纯业务规则、转换和选择器       | `domain` 或对应功能的纯逻辑 `model` |
+| 数据                             | 唯一归属                            |
+| -------------------------------- | ----------------------------------- |
+| 配置、库、扫描结果和日志         | Query                               |
+| 主题、语言和列表搜索模式         | `stores` 中的 Zustand persist store |
+| 跨页排序草稿、对话框和操作意图   | `stores` 中的会话 store             |
+| 设置路径草稿                     | 初始设置和设置共用的路径编辑会话    |
+| 选择、搜索词、排序选项和拖放反馈 | 排序工作区内的交互状态              |
+| 纯业务规则、转换和选择器         | `domain` 或对应功能的纯逻辑 `model` |
 
 前端源文件统一使用 kebab-case，例如 `order-page.tsx`、`use-order-data.ts` 和 `order-draft-store.ts`。组件符号保持 PascalCase，函数与变量保持 camelCase；文件名不沿用组件符号的大小写。
 
-草稿是独立的编辑会话，保留基线 revision；它不是将 Query 数据持续镜像一遍。不要用 effect 在 `useState`、store 与 Query 间相互同步。主题和语言不保留后端常驻双向镜像。
+草稿是独立的编辑会话，保留基线 revision；它不是将 Query 数据持续镜像一遍。不要用 effect 在 `useState`、store 与 Query 间相互同步。本机界面偏好由前端独立管理。
 
 保存列表或重命名成功后，[列表写入](../app/src/queries/library.ts)先用返回版本更新对应的编辑会话，再发布库缓存。保存期间继续编辑的内容保留在草稿里。重命名时，基于旧版本的草稿仍会保留冲突状态。
 
