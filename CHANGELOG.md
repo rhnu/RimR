@@ -4,11 +4,16 @@
 
 ## Unreleased
 
+## 0.5.2
+
 - Open mod settings files from the context menu on the Order page. Choose a file if the mod has several. The action is disabled when none are available.
 - Unsubscribe from one or more Steam Workshop mods from the context menu on the Order page. The confirmation lists the Workshop items, and the results are shown for each item.
 - Create a local copy of a Workshop mod to keep the installed version. If the destination already contains a local mod, RimR shows its path and skips the copy.
 - See an informational notice when local and Workshop copies coexist, and a warning for conflicts such as multiple Workshop items with the same package ID. Syncing, importing from a save, and applying preserve explicit `_steam` loading IDs.
+- The Order page remembers the search mode for the enabled and disabled lists separately.
 - The update dialog shows release notes in the selected interface language when available.
+- Fixed a false conflict warning when saving a mod list.
+- The startup background follows the system's light or dark theme.
 
 ## 0.5.1
 
