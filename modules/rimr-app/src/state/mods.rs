@@ -524,21 +524,24 @@ fn source_metadata_for_source_key(
     state: &SessionState,
     source_key: &str,
 ) -> AppResult<SourceMetadataIndexEntry> {
-    let metadata = catalog_source(state, source_key)?;
+    let metadata = catalog_source(session_catalog(state)?, source_key)?;
     Ok(SourceMetadataIndexEntry {
         mod_path: PathBuf::from(metadata.source_key.as_str()),
         mod_icon_path: metadata.mod_icon_path.as_deref().map(str::to_string),
     })
 }
 
-pub(super) fn catalog_source<'a>(
-    state: &'a SessionState,
-    source_key: &str,
-) -> AppResult<&'a ModMetadata> {
-    let catalog = state
+pub(super) fn session_catalog(state: &SessionState) -> AppResult<&ModCatalog> {
+    state
         .workspace
         .catalog()
-        .ok_or_else(|| AppError::new(AppErrorCode::StateMissing, "catalog is not loaded"))?;
+        .ok_or_else(|| AppError::new(AppErrorCode::StateMissing, "catalog is not loaded"))
+}
+
+pub(super) fn catalog_source<'a>(
+    catalog: &'a ModCatalog,
+    source_key: &str,
+) -> AppResult<&'a ModMetadata> {
     catalog
         .get_by_source_key(&ModSourceKey::new(source_key))
         .ok_or_else(|| {

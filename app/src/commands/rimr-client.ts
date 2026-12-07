@@ -36,7 +36,8 @@ import type {
   ModListIndexDto,
   ModPreviewDto,
   OpenConfiguredDirectoryRequest,
-  OpenModFolderRequest,
+  ModSourceRequest,
+  OpenModSettingsFileRequest,
   OpenSteamWorkshopPageRequest,
   PlayerLogDto,
   ReadSaveModIdsDto,
@@ -53,6 +54,7 @@ import type {
 } from './generated/types';
 
 type InvokeArgs = Record<string, unknown>;
+type RequestCommand<Request, Result = void> = { args: { request: Request }; result: Result };
 
 type CommandContracts = {
   get_bootstrap_status: {
@@ -107,18 +109,11 @@ type CommandContracts = {
     args: { request: CleanModsRequest };
     result: ModCleanupResultDto;
   };
-  open_mod_folder: {
-    args: { request: OpenModFolderRequest };
-    result: void;
-  };
-  open_configured_directory: {
-    args: { request: OpenConfiguredDirectoryRequest };
-    result: void;
-  };
-  open_steam_workshop_page: {
-    args: { request: OpenSteamWorkshopPageRequest };
-    result: void;
-  };
+  open_mod_folder: RequestCommand<ModSourceRequest>;
+  list_mod_settings_files: RequestCommand<ModSourceRequest, string[]>;
+  open_mod_settings_file: RequestCommand<OpenModSettingsFileRequest>;
+  open_configured_directory: RequestCommand<OpenConfiguredDirectoryRequest>;
+  open_steam_workshop_page: RequestCommand<OpenSteamWorkshopPageRequest>;
   unsubscribe_workshop_items: {
     args: { request: UnsubscribeWorkshopItemsRequest };
     result: WorkshopUnsubscribeResultDto;
@@ -260,7 +255,11 @@ export const rimrClient = {
   previewModCleanup: (request: ModCleanupPreviewRequest) =>
     invokeCommand('preview_mod_cleanup', { request }),
   cleanMods: (request: CleanModsRequest) => invokeCommand('clean_mods', { request }),
-  openModFolder: (request: OpenModFolderRequest) => invokeCommand('open_mod_folder', { request }),
+  openModFolder: (request: ModSourceRequest) => invokeCommand('open_mod_folder', { request }),
+  listModSettingsFiles: (request: ModSourceRequest) =>
+    invokeCommand('list_mod_settings_files', { request }),
+  openModSettingsFile: (request: OpenModSettingsFileRequest) =>
+    invokeCommand('open_mod_settings_file', { request }),
   openConfiguredDirectory: (request: OpenConfiguredDirectoryRequest) =>
     invokeCommand('open_configured_directory', { request }),
   openSteamWorkshopPage: (request: OpenSteamWorkshopPageRequest) =>

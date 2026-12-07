@@ -59,7 +59,9 @@ export type ModCleanupSkippedDto = { sourceKey: string, path: string | null, mes
 
 export type ModCleanupResultDto = { kind: ModCleanupKindDto, cleaned: Array<ModCleanupCandidateDto>, skipped: Array<ModCleanupSkippedDto>, };
 
-export type OpenModFolderRequest = { sourceKey: string, };
+export type ModSourceRequest = { sourceKey: string, };
+
+export type OpenModSettingsFileRequest = { sourceKey: string, fileName: string, };
 
 export type OpenConfiguredDirectoryRequest = { kind: ConfiguredDirectoryKind, };
 

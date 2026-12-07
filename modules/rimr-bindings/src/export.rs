@@ -19,12 +19,12 @@ use crate::{
         ModCleanupPreviewRequest, ModCleanupReasonDto, ModCleanupResultDto, ModCleanupSkippedDto,
         ModFolderSizeDto, ModIdentityDto, ModListDto, ModListEntryDto, ModListFileDto,
         ModListGroupChildDto, ModListIndexDto, ModListSummaryDto, ModMetadataDto, ModPreviewDto,
-        ModTagBindingDto, ModsConfigDto, OpenConfiguredDirectoryRequest, OpenModFolderRequest,
-        OpenSteamWorkshopPageRequest, PlayerLogDto, ReadSaveModIdsDto, ReadSaveModIdsRequest,
-        RimrFileKind, RulesDto, SaveAppConfigRequest, SaveLibrarySettingsRequest,
-        SaveModListRequest, SetCurrentModListRequest, SeverityDto, SourceKindDto,
-        SteamWorkshopLogDto, SteamWorkshopLogEntryDto, SteamWorkshopOpenTarget, TagDefDto,
-        UnsubscribeWorkshopItemsRequest, ValidateActiveOrderRequest, ValidateOrderDto,
+        ModSourceRequest, ModTagBindingDto, ModsConfigDto, OpenConfiguredDirectoryRequest,
+        OpenModSettingsFileRequest, OpenSteamWorkshopPageRequest, PlayerLogDto, ReadSaveModIdsDto,
+        ReadSaveModIdsRequest, RimrFileKind, RulesDto, SaveAppConfigRequest,
+        SaveLibrarySettingsRequest, SaveModListRequest, SetCurrentModListRequest, SeverityDto,
+        SourceKindDto, SteamWorkshopLogDto, SteamWorkshopLogEntryDto, SteamWorkshopOpenTarget,
+        TagDefDto, UnsubscribeWorkshopItemsRequest, ValidateActiveOrderRequest, ValidateOrderDto,
         ValidationReportDto, WorkshopUnsubscribeItemDto, WorkshopUnsubscribeResultDto,
         WorkshopUnsubscribeStatusDto,
     },
@@ -65,7 +65,8 @@ pub fn generate_typescript() -> String {
     push::<CleanModsRequest>(&cfg, &mut out);
     push::<ModCleanupSkippedDto>(&cfg, &mut out);
     push::<ModCleanupResultDto>(&cfg, &mut out);
-    push::<OpenModFolderRequest>(&cfg, &mut out);
+    push::<ModSourceRequest>(&cfg, &mut out);
+    push::<OpenModSettingsFileRequest>(&cfg, &mut out);
     push::<OpenConfiguredDirectoryRequest>(&cfg, &mut out);
     push::<ConfiguredDirectoryKind>(&cfg, &mut out);
     push_workshop_types(&cfg, &mut out);

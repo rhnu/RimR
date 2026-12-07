@@ -14,6 +14,7 @@ use crate::{
 mod library;
 mod local_copy;
 mod logs;
+mod mod_settings;
 mod mods;
 mod workshop;
 

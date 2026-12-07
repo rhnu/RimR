@@ -46,6 +46,8 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool {
         import_library_settings_file,
         read_save_mod_ids,
         open_mod_folder,
+        list_mod_settings_files,
+        open_mod_settings_file,
         open_steam_workshop_page,
         copy_workshop_mod_to_local,
         unsubscribe_workshop_items,

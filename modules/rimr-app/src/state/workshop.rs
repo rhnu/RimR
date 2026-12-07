@@ -6,7 +6,11 @@ use std::{
 use rimr_core::SourceKind;
 use rimr_steam::{NativeOutcome, WorkshopFileId, workshop_file_id_from_mod_path};
 
-use super::{AppState, SessionState, mods::catalog_source, required_path};
+use super::{
+    AppState, SessionState,
+    mods::{catalog_source, session_catalog},
+    required_path,
+};
 use crate::{
     AppError, AppErrorCode, AppResult,
     dto::{
@@ -18,7 +22,7 @@ use crate::{
 
 /// Resolve the catalog source even when Steam removed its files while the confirmation was open.
 pub(super) fn workshop_item(state: &SessionState, source_key: &str) -> AppResult<WorkshopFileId> {
-    let metadata = catalog_source(state, source_key)?;
+    let metadata = catalog_source(session_catalog(state)?, source_key)?;
     let path = Path::new(metadata.source_key.as_str());
     if metadata.source_kind == SourceKind::Workshop
         && let Some(id) =

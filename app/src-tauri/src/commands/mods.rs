@@ -4,9 +4,9 @@ use rimr_app::{
         ActiveListLoadDto, CatalogSnapshotDto, CleanModsRequest, ConfiguredDirectoryKind,
         CopyWorkshopModToLocalRequest, CopyWorkshopModToLocalResultDto, LoadModFolderSizeRequest,
         LoadModPreviewRequest, ModCleanupPreviewDto, ModCleanupPreviewRequest, ModCleanupResultDto,
-        ModFolderSizeDto, ModPreviewDto, OpenConfiguredDirectoryRequest, OpenModFolderRequest,
-        OpenSteamWorkshopPageRequest, UnsubscribeWorkshopItemsRequest, ValidateActiveOrderRequest,
-        ValidateOrderDto, WorkshopUnsubscribeResultDto,
+        ModFolderSizeDto, ModPreviewDto, ModSourceRequest, OpenConfiguredDirectoryRequest,
+        OpenModSettingsFileRequest, OpenSteamWorkshopPageRequest, UnsubscribeWorkshopItemsRequest,
+        ValidateActiveOrderRequest, ValidateOrderDto, WorkshopUnsubscribeResultDto,
     },
     state::AppState,
 };
@@ -121,7 +121,7 @@ pub fn validate_active_order(
 pub fn open_mod_folder(
     app: tauri::AppHandle,
     state: State<'_, AppState>,
-    request: OpenModFolderRequest,
+    request: ModSourceRequest,
 ) -> CommandResult<()> {
     tracing::info!(command = "open_mod_folder", source_key = %request.source_key, "command invoked");
     let mod_path = state.resolve_mod_folder_path(&request.source_key)?;
@@ -142,6 +142,49 @@ pub fn open_mod_folder(
             .with_path(mod_path.clone())
         })?;
     tracing::info!(path = ?mod_path, "mod folder opened");
+    Ok(())
+}
+
+#[tauri::command]
+#[tracing::instrument(skip_all, fields(source_key = %request.source_key))]
+pub async fn list_mod_settings_files(
+    state: State<'_, AppState>,
+    request: ModSourceRequest,
+) -> CommandResult<Vec<String>> {
+    let files = state.mod_settings_files(&request.source_key).await?;
+    Ok(files
+        .iter()
+        .filter_map(|path| path.file_name()?.to_str().map(str::to_owned))
+        .collect())
+}
+
+#[tauri::command]
+#[tracing::instrument(skip_all, fields(source_key = %request.source_key))]
+pub async fn open_mod_settings_file(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    request: OpenModSettingsFileRequest,
+) -> CommandResult<()> {
+    // The game may have removed the file since the menu was opened. Only
+    // launch a path discovered in the current Config directory.
+    let files = state.mod_settings_files(&request.source_key).await?;
+    let Some(path) = files
+        .iter()
+        .find(|path| path.file_name() == Some(request.file_name.as_ref()))
+    else {
+        return Ok(());
+    };
+    app.opener()
+        .open_path(path.to_string_lossy(), None::<&str>)
+        .map_err(|error| {
+            rimr_app::AppError::new(
+                rimr_app::AppErrorCode::Internal,
+                "opening mod settings file failed",
+            )
+            .with_path(path.clone())
+            .with_source(error)
+        })?;
+    tracing::info!(?path, "mod settings file opened");
     Ok(())
 }
 

@@ -1,12 +1,15 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { rimrClient } from '@/commands';
 import type {
   OpenConfiguredDirectoryRequest,
-  OpenModFolderRequest,
+  ModSourceRequest,
+  OpenModSettingsFileRequest,
   OpenSteamWorkshopPageRequest,
   ReadSaveModIdsRequest,
 } from '@/commands';
-import { unwrap } from './client';
+import { useWorkspaceStore } from '@/stores/workspace-store';
+import { readQuery, unwrap } from './client';
+import { queryKeys } from './keys';
 
 export function useOpenConfiguredDirectory() {
   return useMutation({
@@ -23,7 +26,23 @@ export function useReadSaveModIds() {
 
 export function useOpenModFolder() {
   return useMutation({
-    mutationFn: (request: OpenModFolderRequest) => unwrap(rimrClient.openModFolder(request)),
+    mutationFn: (request: ModSourceRequest) => unwrap(rimrClient.openModFolder(request)),
+  });
+}
+
+export function useModSettingsFiles(sourceKey: string) {
+  const epoch = useWorkspaceStore((state) => state.epoch);
+  return useQuery({
+    queryKey: queryKeys.modSettingsFiles(epoch, sourceKey),
+    queryFn: ({ signal }) => readQuery(rimrClient.listModSettingsFiles({ sourceKey }), signal),
+    gcTime: 0,
+  });
+}
+
+export function useOpenModSettingsFile() {
+  return useMutation({
+    mutationFn: (request: OpenModSettingsFileRequest) =>
+      unwrap(rimrClient.openModSettingsFile(request)),
   });
 }
 

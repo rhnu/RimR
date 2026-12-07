@@ -14,6 +14,8 @@ export const queryKeys = {
     [...workspaceKey(epoch), 'preview', catalogRevision, sourceKey] as const,
   modFolderSize: (epoch: number, sourceKey: string | null, catalogRevision: number) =>
     [...workspaceKey(epoch), 'folderSize', catalogRevision, sourceKey] as const,
+  modSettingsFiles: (epoch: number, sourceKey: string) =>
+    [...workspaceKey(epoch), 'modSettingsFiles', sourceKey] as const,
   steamWorkshopLog: (epoch: number) => [...workspaceKey(epoch), 'steamWorkshopLog'] as const,
   playerLog: (epoch: number, source: string) =>
     [...workspaceKey(epoch), 'playerLog', source] as const,

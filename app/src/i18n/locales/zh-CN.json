@@ -320,6 +320,7 @@
       "deleteSeparator": "删除分隔符",
       "addSeparatorAbove": "在其上添加分隔符",
       "openModFolder": "打开文件夹",
+      "openModSettingsFile": "打开模组配置文件",
       "openInSteam": "在 Steam 打开",
       "openWorkshopPage": "在浏览器打开",
       "tags": "标签",
