@@ -21,18 +21,28 @@ pub(super) fn workshop_item(state: &SessionState, source_key: &str) -> AppResult
     let metadata = catalog_source(state, source_key)?;
     let path = Path::new(metadata.source_key.as_str());
     if metadata.source_kind == SourceKind::Workshop
-        && let Some(root) = &state.config.paths.workshop_mods_dir
-        && path.parent() == Some(root.as_path())
-        && let Some(id) = workshop_file_id_from_mod_path(path)
+        && let Some(id) =
+            workshop_file_id_in_root(state.config.paths.workshop_mods_dir.as_deref(), path)
     {
         return Ok(id);
     }
-    Err(AppError::new(
+    Err(invalid_workshop_source(path).with_source_key(source_key))
+}
+
+pub(super) fn workshop_file_id_in_root(root: Option<&Path>, path: &Path) -> Option<WorkshopFileId> {
+    let root = root?;
+    if path.parent() == Some(root) {
+        return workshop_file_id_from_mod_path(path);
+    }
+    None
+}
+
+pub(super) fn invalid_workshop_source(path: &Path) -> AppError {
+    AppError::new(
         AppErrorCode::PathInvalid,
         "The source is not a numbered item in the configured Steam Workshop directory.",
     )
-    .with_source_key(source_key)
-    .with_path(path.to_path_buf()))
+    .with_path(path.to_path_buf())
 }
 
 impl AppState {

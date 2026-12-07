@@ -43,10 +43,12 @@ impl WorkspaceSession {
     }
 
     pub fn clear(&mut self) {
-        self.catalog = None;
+        self.clear_catalog();
         self.active_mods = None;
         self.mods_config = None;
     }
+
+    pub(crate) fn clear_catalog(&mut self) { self.catalog = None; }
 
     /// # Errors
     ///

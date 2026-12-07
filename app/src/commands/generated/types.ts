@@ -69,6 +69,12 @@ export type OpenSteamWorkshopPageRequest = { sourceKey: string, target: SteamWor
 
 export type SteamWorkshopOpenTarget = "steamClient" | "web";
 
+export type CopyWorkshopModToLocalRequest = { sourceKey: string, };
+
+export type CopyWorkshopModToLocalResultDto = { status: CopyWorkshopModToLocalStatusDto, path: string, };
+
+export type CopyWorkshopModToLocalStatusDto = "copied" | "targetExists" | "localPackageExists";
+
 export type UnsubscribeWorkshopItemsRequest = { sourceKeys: Array<string>, };
 
 export type WorkshopUnsubscribeResultDto = { items: Array<WorkshopUnsubscribeItemDto>, };

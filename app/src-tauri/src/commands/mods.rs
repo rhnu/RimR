@@ -2,11 +2,11 @@ use rimr_app::{
     app_config::default_data_dir,
     dto::{
         ActiveListLoadDto, CatalogSnapshotDto, CleanModsRequest, ConfiguredDirectoryKind,
-        LoadModFolderSizeRequest, LoadModPreviewRequest, ModCleanupPreviewDto,
-        ModCleanupPreviewRequest, ModCleanupResultDto, ModFolderSizeDto, ModPreviewDto,
-        OpenConfiguredDirectoryRequest, OpenModFolderRequest, OpenSteamWorkshopPageRequest,
-        UnsubscribeWorkshopItemsRequest, ValidateActiveOrderRequest, ValidateOrderDto,
-        WorkshopUnsubscribeResultDto,
+        CopyWorkshopModToLocalRequest, CopyWorkshopModToLocalResultDto, LoadModFolderSizeRequest,
+        LoadModPreviewRequest, ModCleanupPreviewDto, ModCleanupPreviewRequest, ModCleanupResultDto,
+        ModFolderSizeDto, ModPreviewDto, OpenConfiguredDirectoryRequest, OpenModFolderRequest,
+        OpenSteamWorkshopPageRequest, UnsubscribeWorkshopItemsRequest, ValidateActiveOrderRequest,
+        ValidateOrderDto, WorkshopUnsubscribeResultDto,
     },
     state::AppState,
 };
@@ -168,6 +168,19 @@ pub fn open_steam_workshop_page(
     })?;
     tracing::info!(url = %url, "Steam Workshop page opened");
     Ok(())
+}
+
+#[tauri::command]
+#[tracing::instrument(skip_all)]
+pub async fn copy_workshop_mod_to_local(
+    state: State<'_, AppState>,
+    request: CopyWorkshopModToLocalRequest,
+) -> CommandResult<CopyWorkshopModToLocalResultDto> {
+    tracing::info!(source_key = %request.source_key, "copying Steam Workshop mod to local mods");
+    state
+        .copy_workshop_mod_to_local(request)
+        .await
+        .map_err(crate::error::from_app)
 }
 
 #[tauri::command]

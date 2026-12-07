@@ -5,24 +5,26 @@ use crate::{
     dto::{
         ActiveListLoadDto, ApplyModListDto, ApplyModListRequest, CatalogSnapshotDto,
         CleanModsRequest, CommandError, CommandErrorCode, ConfiguredDirectoryKind,
-        CreateModListRequest, DeleteModListRequest, DependencyDto, DiagnosticCodeDto,
-        DiagnosticDto, DiagnosticLocationDto, DiagnosticSuppressionDto, DisplayAliasDto,
-        DuplicatePackageIdDto, ExportGameConfigBackupDto, ExportGameConfigBackupRequest,
-        ExportLibrarySettingsFileDto, ExportLibrarySettingsFileRequest, ExportModListFileDto,
-        ExportModListFileRequest, GameConfigBackupDto, GameConfigBackupMetaDto,
-        ImportGameConfigBackupDto, ImportGameConfigBackupRequest, ImportLibrarySettingsFileRequest,
-        ImportModListFileRequest, LibraryDto, LibrarySettingsDto, LibrarySettingsFileDto,
-        LoadModFolderSizeRequest, LoadModPreviewRequest, LoadPlayerLogRequest, LogEntryDto,
-        LogLevelDto, LogSourceDto, ModCatalogDto, ModCleanupCandidateDto, ModCleanupKindDto,
-        ModCleanupPreviewDto, ModCleanupPreviewRequest, ModCleanupReasonDto, ModCleanupResultDto,
-        ModCleanupSkippedDto, ModFolderSizeDto, ModIdentityDto, ModListDto, ModListEntryDto,
-        ModListFileDto, ModListGroupChildDto, ModListIndexDto, ModListSummaryDto, ModMetadataDto,
-        ModPreviewDto, ModTagBindingDto, ModsConfigDto, OpenConfiguredDirectoryRequest,
-        OpenModFolderRequest, OpenSteamWorkshopPageRequest, PlayerLogDto, ReadSaveModIdsDto,
-        ReadSaveModIdsRequest, RimrFileKind, RulesDto, SaveAppConfigRequest,
-        SaveLibrarySettingsRequest, SaveModListRequest, SetCurrentModListRequest, SeverityDto,
-        SourceKindDto, SteamWorkshopLogDto, SteamWorkshopLogEntryDto, SteamWorkshopOpenTarget,
-        TagDefDto, UnsubscribeWorkshopItemsRequest, ValidateActiveOrderRequest, ValidateOrderDto,
+        CopyWorkshopModToLocalRequest, CopyWorkshopModToLocalResultDto,
+        CopyWorkshopModToLocalStatusDto, CreateModListRequest, DeleteModListRequest, DependencyDto,
+        DiagnosticCodeDto, DiagnosticDto, DiagnosticLocationDto, DiagnosticSuppressionDto,
+        DisplayAliasDto, DuplicatePackageIdDto, ExportGameConfigBackupDto,
+        ExportGameConfigBackupRequest, ExportLibrarySettingsFileDto,
+        ExportLibrarySettingsFileRequest, ExportModListFileDto, ExportModListFileRequest,
+        GameConfigBackupDto, GameConfigBackupMetaDto, ImportGameConfigBackupDto,
+        ImportGameConfigBackupRequest, ImportLibrarySettingsFileRequest, ImportModListFileRequest,
+        LibraryDto, LibrarySettingsDto, LibrarySettingsFileDto, LoadModFolderSizeRequest,
+        LoadModPreviewRequest, LoadPlayerLogRequest, LogEntryDto, LogLevelDto, LogSourceDto,
+        ModCatalogDto, ModCleanupCandidateDto, ModCleanupKindDto, ModCleanupPreviewDto,
+        ModCleanupPreviewRequest, ModCleanupReasonDto, ModCleanupResultDto, ModCleanupSkippedDto,
+        ModFolderSizeDto, ModIdentityDto, ModListDto, ModListEntryDto, ModListFileDto,
+        ModListGroupChildDto, ModListIndexDto, ModListSummaryDto, ModMetadataDto, ModPreviewDto,
+        ModTagBindingDto, ModsConfigDto, OpenConfiguredDirectoryRequest, OpenModFolderRequest,
+        OpenSteamWorkshopPageRequest, PlayerLogDto, ReadSaveModIdsDto, ReadSaveModIdsRequest,
+        RimrFileKind, RulesDto, SaveAppConfigRequest, SaveLibrarySettingsRequest,
+        SaveModListRequest, SetCurrentModListRequest, SeverityDto, SourceKindDto,
+        SteamWorkshopLogDto, SteamWorkshopLogEntryDto, SteamWorkshopOpenTarget, TagDefDto,
+        UnsubscribeWorkshopItemsRequest, ValidateActiveOrderRequest, ValidateOrderDto,
         ValidationReportDto, WorkshopUnsubscribeItemDto, WorkshopUnsubscribeResultDto,
         WorkshopUnsubscribeStatusDto,
     },
@@ -66,14 +68,7 @@ pub fn generate_typescript() -> String {
     push::<OpenModFolderRequest>(&cfg, &mut out);
     push::<OpenConfiguredDirectoryRequest>(&cfg, &mut out);
     push::<ConfiguredDirectoryKind>(&cfg, &mut out);
-    push::<OpenSteamWorkshopPageRequest>(&cfg, &mut out);
-    push::<SteamWorkshopOpenTarget>(&cfg, &mut out);
-    push::<UnsubscribeWorkshopItemsRequest>(&cfg, &mut out);
-    push::<WorkshopUnsubscribeResultDto>(&cfg, &mut out);
-    push::<WorkshopUnsubscribeItemDto>(&cfg, &mut out);
-    push::<WorkshopUnsubscribeStatusDto>(&cfg, &mut out);
-    push::<SteamWorkshopLogDto>(&cfg, &mut out);
-    push::<SteamWorkshopLogEntryDto>(&cfg, &mut out);
+    push_workshop_types(&cfg, &mut out);
     push::<LogSourceDto>(&cfg, &mut out);
     push::<LogLevelDto>(&cfg, &mut out);
     push::<LogEntryDto>(&cfg, &mut out);
@@ -128,6 +123,20 @@ pub fn generate_typescript() -> String {
     push::<ReadSaveModIdsRequest>(&cfg, &mut out);
     push::<ReadSaveModIdsDto>(&cfg, &mut out);
     out
+}
+
+fn push_workshop_types(cfg: &Config, out: &mut String) {
+    push::<OpenSteamWorkshopPageRequest>(cfg, out);
+    push::<SteamWorkshopOpenTarget>(cfg, out);
+    push::<CopyWorkshopModToLocalRequest>(cfg, out);
+    push::<CopyWorkshopModToLocalResultDto>(cfg, out);
+    push::<CopyWorkshopModToLocalStatusDto>(cfg, out);
+    push::<UnsubscribeWorkshopItemsRequest>(cfg, out);
+    push::<WorkshopUnsubscribeResultDto>(cfg, out);
+    push::<WorkshopUnsubscribeItemDto>(cfg, out);
+    push::<WorkshopUnsubscribeStatusDto>(cfg, out);
+    push::<SteamWorkshopLogDto>(cfg, out);
+    push::<SteamWorkshopLogEntryDto>(cfg, out);
 }
 
 fn push<T: TS + 'static>(cfg: &Config, out: &mut String) {

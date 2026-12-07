@@ -12,6 +12,7 @@ use crate::{
 };
 
 mod library;
+mod local_copy;
 mod logs;
 mod mods;
 mod workshop;
@@ -224,8 +225,17 @@ impl AppState {
 }
 
 fn invalidate(state: &mut SessionState) {
-    state.generation += 1;
     state.workspace.clear();
+    clear_catalog_caches(state);
+}
+
+fn invalidate_catalog(state: &mut SessionState) {
+    state.workspace.clear_catalog();
+    clear_catalog_caches(state);
+}
+
+fn clear_catalog_caches(state: &mut SessionState) {
+    state.generation += 1;
     state.canonical_source_roots = None;
     state.mod_previews.clear();
     state.mod_folder_sizes.clear();
