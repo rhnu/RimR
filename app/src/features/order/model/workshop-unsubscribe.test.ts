@@ -1,10 +1,11 @@
 import { expect, it } from 'vitest';
 import type { ModListEntryDto, ModMetadataDto } from '@/commands';
 import { mod } from '@/domain/mod-list/test-fixtures';
-import { catalogItemKey, primaryModsByPackageId } from '@/domain/mods/catalog';
+import { catalogItemKey, modsByLoadId } from '@/domain/mods/catalog';
 import { identityForMod } from '@/domain/mods/identity';
 import { buildActiveRenderRows } from './selectors';
 import { workshopUnsubscribeScope } from './workshop-unsubscribe';
+import { workshopCopyTargetForRow } from './workshop-copy';
 
 function workshopMod(id: string, packageId: string) {
   return mod(packageId, packageId, {
@@ -18,6 +19,28 @@ function entryFor(mod: ModMetadataDto, active = true): ModListEntryDto {
   return { kind: 'mod', id: mod.packageId, active, identity: identityForMod(mod) };
 }
 
+it('allows concrete Workshop actions only when the source is explicit or confirmed', () => {
+  const candidate = { ...workshopMod('42', 'example.mod'), candidateLoadId: 'example.mod' };
+  const entry = entryFor(candidate);
+  const modByPackageId = modsByLoadId([candidate]);
+  const selection = {
+    aliases: [],
+    activeRows: [],
+    modByPackageId,
+    selectedEntryIds: new Set<string>(),
+    selectedInactiveCatalogKeys: new Set<string>(),
+    sortedInactiveMods: [candidate],
+  };
+  const listRow = { kind: 'entry', entry } as const;
+  const catalogRow = { kind: 'catalog', mod: candidate } as const;
+  expect(workshopUnsubscribeScope(listRow, selection)).toBeNull();
+  expect(workshopCopyTargetForRow(listRow, modByPackageId)).toBeNull();
+  expect(workshopUnsubscribeScope(catalogRow, selection)?.targets[0].sourceKey).toBe(
+    candidate.sourceKey,
+  );
+  expect(workshopCopyTargetForRow(catalogRow, modByPackageId)).toBe(candidate);
+});
+
 it('uses exact catalog sources, skipping local and official rows and deduplicating Workshop IDs', () => {
   const exactId = '18446744073709551615';
   const workshop = workshopMod(exactId, 'same.package');
@@ -29,7 +52,7 @@ it('uses exact catalog sources, skipping local and official rows and deduplicati
   const selection = {
     aliases: [{ identity: identityForMod(workshop), displayAlias: 'My display alias' }],
     activeRows: [],
-    modByPackageId: primaryModsByPackageId([local, workshop]),
+    modByPackageId: modsByLoadId([local, workshop]),
     selectedEntryIds: new Set<string>(),
     selectedInactiveCatalogKeys: new Set(selected.map(catalogItemKey)),
     sortedInactiveMods: [...selected, other],
@@ -56,7 +79,7 @@ it('uses live sources for the visible active selection and singles out an unsele
   const movedEntry = entryFor(staleLocal);
   const localEntry = entryFor(local);
   const unselectedEntry = entryFor(unselected);
-  const modByPackageId = primaryModsByPackageId([workshop, local, hidden, unselected]);
+  const modByPackageId = modsByLoadId([workshop, local, hidden, unselected]);
   const activeRows = buildActiveRenderRows([movedEntry, localEntry, unselectedEntry], {
     modByPackageId,
     searchMode: 'filter',
@@ -97,7 +120,7 @@ it('handles a group child or inactive entry as a single row and excludes structu
   const selection = {
     aliases: [],
     activeRows: [],
-    modByPackageId: primaryModsByPackageId([child, inactive]),
+    modByPackageId: modsByLoadId([child, inactive]),
     selectedEntryIds: new Set([inactiveEntry.id, group.id]),
     selectedInactiveCatalogKeys: new Set<string>(),
     sortedInactiveMods: [],

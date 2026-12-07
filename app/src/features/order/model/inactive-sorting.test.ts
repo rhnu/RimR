@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ModMetadataDto } from '@/commands';
 import type { AvailableModSortKey, SortDirection } from '@/domain/mods/available-mods';
-import { primaryModsByPackageId } from '@/domain/mods/catalog';
+import { modsByLoadId } from '@/domain/mods/catalog';
 import { mod } from '@/domain/mod-list/test-fixtures';
 import { buildInactiveRows } from './inactive-selectors';
 
@@ -68,7 +68,7 @@ function sortedCatalogMods(
 ) {
   return buildInactiveRows([], mods, {
     aliases: [],
-    modByPackageId: primaryModsByPackageId(mods),
+    modByPackageId: modsByLoadId(mods),
     sortKey,
     sortDirection,
   }).flatMap((row) => (row.kind === 'catalog' ? [row.mod] : []));

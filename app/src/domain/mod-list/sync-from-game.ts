@@ -1,7 +1,7 @@
 import { createEntryId } from './ids';
 import type { EntryIdGenerator } from './types';
 import { normalizePackageId } from '@/domain/mods/identity';
-import { primaryModsByPackageId } from '@/domain/mods/catalog';
+import { modsByLoadId } from '@/domain/mods/catalog';
 import { modEntryFromChild } from './entries';
 import type { ModListDto, ModListEntryDto, ModMetadataDto } from '@/commands';
 import { buildOrderDiff } from '@/domain/mod-list/diff';
@@ -31,7 +31,7 @@ export function syncModListFromGame(
   generate: EntryIdGenerator = createEntryId,
 ): GameSyncResult {
   gameActiveMods = [...new Set(gameActiveMods.map(normalizePackageId))];
-  const catalogByPackage = primaryModsByPackageId(catalogMods);
+  const catalogByPackage = modsByLoadId(catalogMods);
   const identityByPackage = collectIdentityByPackage(modList.entries);
   const oldActiveMods = flattenModListEntries(modList.entries);
   const gameSet = new Set(gameActiveMods);

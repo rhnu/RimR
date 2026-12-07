@@ -8,6 +8,7 @@ import type {
 } from '@dnd-kit/core';
 import type {
   ActiveListLoadDto,
+  AppConfig,
   CatalogSnapshotDto,
   LibraryDto,
   LibrarySettingsDto,
@@ -35,6 +36,7 @@ export type QueryResource<T> = {
   refetch: (options?: { throwOnError?: boolean }) => Promise<{ data: T | undefined }>;
 };
 export type OrderWorkspaceData = {
+  appConfig: QueryResource<AppConfig>;
   scan: QueryResource<CatalogSnapshotDto>;
   activeList: QueryResource<ActiveListLoadDto>;
 };

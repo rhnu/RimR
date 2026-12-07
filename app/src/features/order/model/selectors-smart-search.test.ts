@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ModTagBindingDto, TagDefDto } from '@/commands';
-import { primaryModsByPackageId } from '@/domain/mods/catalog';
+import { modsByLoadId } from '@/domain/mods/catalog';
 import { baseEntries, mod } from '@/domain/mod-list/test-fixtures';
 import { buildActiveRenderRows, buildInactiveRows } from './selectors';
 import { searchOrderRows } from './list-search';
@@ -29,7 +29,7 @@ describe('order model smart search selectors', () => {
       query: '#"quality of life"',
       searchMode: 'filter',
       aliases: [],
-      modByPackageId: primaryModsByPackageId(catalogMods),
+      modByPackageId: modsByLoadId(catalogMods),
       modTags,
       tagDefs,
     });
@@ -65,7 +65,7 @@ describe('order model smart search selectors', () => {
       query: '@required',
       searchMode: 'filter',
       aliases: [],
-      modByPackageId: primaryModsByPackageId([mod('a.core', 'Core'), mod('b.dep', 'Dependency')]),
+      modByPackageId: modsByLoadId([mod('a.core', 'Core'), mod('b.dep', 'Dependency')]),
       modTags: [],
       tagDefs: [],
     });
@@ -86,7 +86,7 @@ describe('order model smart search selectors', () => {
       [],
       {
         aliases: [],
-        modByPackageId: primaryModsByPackageId([mod('a.core', 'Core'), mod('b.dep', 'Dependency')]),
+        modByPackageId: modsByLoadId([mod('a.core', 'Core'), mod('b.dep', 'Dependency')]),
       },
     );
     const inactiveRows = searchOrderRows(orderedInactiveRows, searchFor('@mixed', []), 'filter');
@@ -128,7 +128,7 @@ describe('order model smart search selectors', () => {
       query: '!@required',
       searchMode: 'filter',
       aliases: [],
-      modByPackageId: primaryModsByPackageId(catalogMods),
+      modByPackageId: modsByLoadId(catalogMods),
       modTags,
       tagDefs,
     });

@@ -18,18 +18,7 @@ export function addMods(
   index: number,
   generate: EntryIdGenerator = createEntryId,
 ): ModListDto {
-  const structured = new Set(allStructuredPackages(modList.entries).map(normalizePackageId));
-  const active = new Set<string>();
-  const additions = mods.filter((mod) => {
-    if (!isPackageAddressableMod(mod)) return false;
-    if (
-      structured.has(normalizePackageId(mod.packageId)) ||
-      active.has(normalizePackageId(mod.packageId))
-    )
-      return false;
-    active.add(normalizePackageId(mod.packageId));
-    return true;
-  });
+  const additions = newLoadableMods(modList, mods);
   if (additions.length === 0) {
     return modList;
   }
@@ -49,18 +38,7 @@ export function addModsToGroup(
   index: number,
   generate: EntryIdGenerator = createEntryId,
 ): ModListDto {
-  const structured = new Set(allStructuredPackages(modList.entries).map(normalizePackageId));
-  const active = new Set<string>();
-  const additions = mods.filter((mod) => {
-    if (!isPackageAddressableMod(mod)) return false;
-    if (
-      structured.has(normalizePackageId(mod.packageId)) ||
-      active.has(normalizePackageId(mod.packageId))
-    )
-      return false;
-    active.add(normalizePackageId(mod.packageId));
-    return true;
-  });
+  const additions = newLoadableMods(modList, mods);
   if (additions.length === 0) {
     return modList;
   }
@@ -72,6 +50,16 @@ export function addModsToGroup(
       ...additions.map((mod) => groupChild(mod, generate)),
     );
     return { ...group, entries };
+  });
+}
+
+function newLoadableMods(modList: ModListDto, mods: ModMetadataDto[]) {
+  const introduced = new Set(allStructuredPackages(modList.entries).map(normalizePackageId));
+  return mods.filter(isPackageAddressableMod).filter((mod) => {
+    const loadId = normalizePackageId(mod.loadId);
+    if (introduced.has(loadId)) return false;
+    introduced.add(loadId);
+    return true;
   });
 }
 
@@ -103,12 +91,10 @@ export function createGroupFromMods(
   active: boolean,
   generate: EntryIdGenerator = createEntryId,
 ): ModListDto {
-  const introduced = new Set(allStructuredPackages(modList.entries).map(normalizePackageId));
-  const children = mods
-    .filter(
-      (mod) => isPackageAddressableMod(mod) && !introduced.has(normalizePackageId(mod.packageId)),
-    )
-    .map((mod) => ({ ...groupChild(mod, generate), active }));
+  const children = newLoadableMods(modList, mods).map((mod) => ({
+    ...groupChild(mod, generate),
+    active,
+  }));
   if (children.length === 0) {
     return modList;
   }

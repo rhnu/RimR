@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Col, Row } from '@/components/ui/layout';
 import { presentDiagnostic } from '@/domain/diagnostics/messages';
-import { primaryModsByPackageId } from '@/domain/mods/catalog';
+import { modsByCatalogKey, modsByLoadId } from '@/domain/mods/catalog';
 import { needsSetup } from '@/domain/workspace/config';
 import { canScanConfig } from '@/domain/workspace/path-settings';
 import { DiagnosticDetails } from '@/features/diagnostics/diagnostic-details';
@@ -114,10 +114,8 @@ function ScanResult({
   failed: boolean;
 }) {
   const { t } = useTranslation();
-  const modByPackageId = useMemo(
-    () => primaryModsByPackageId(report?.catalog.mods ?? []),
-    [report],
-  );
+  const modByPackageId = useMemo(() => modsByLoadId(report?.catalog.mods ?? []), [report]);
+  const modByCatalogKey = useMemo(() => modsByCatalogKey(report?.catalog.mods ?? []), [report]);
   if (failed && !loading) {
     return (
       <Row gap={1.5} role="alert" className="text-xs text-destructive">
@@ -137,6 +135,7 @@ function ScanResult({
                 key={`${diagnostic.code}-${index}`}
                 diagnostic={diagnostic}
                 modByPackageId={modByPackageId}
+                modByCatalogKey={modByCatalogKey}
               />
             ))}
           </ul>
@@ -176,13 +175,20 @@ function ScanSummary({ report }: { report: CatalogSnapshotDto }) {
 function DiagnosticRow({
   diagnostic,
   modByPackageId,
+  modByCatalogKey,
 }: {
   diagnostic: DiagnosticDto;
   modByPackageId: ReadonlyMap<string, ModMetadataDto>;
+  modByCatalogKey: ReadonlyMap<string, ModMetadataDto>;
 }) {
   const { t } = useTranslation();
   const messageId = useId();
-  const { subject, summary, details } = presentDiagnostic(diagnostic, t, modByPackageId);
+  const { subject, summary, details } = presentDiagnostic(
+    diagnostic,
+    t,
+    modByPackageId,
+    modByCatalogKey,
+  );
   return (
     <Row asChild className="min-h-8 px-2 py-0.5 text-xs">
       <li>

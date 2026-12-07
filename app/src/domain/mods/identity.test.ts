@@ -4,11 +4,49 @@ import {
   baseLabelForIdentity,
   identityForMod,
   identityMatches,
+  labelForIdentity,
+  logicalIdentity,
   resolveInstalledMod,
   resolveSourceKey,
 } from '@/domain/mods/identity';
-import { primaryModsByPackageId } from '@/domain/mods/catalog';
+import { modsByLoadId } from '@/domain/mods/catalog';
 import { mod } from '@/domain/mod-list/test-fixtures';
+
+it('resolves the explicit Workshop loading ID and shares the logical local alias', () => {
+  const logicalId = 'example.mod';
+  const workshopLoadId = 'example.mod_steam';
+  const local = mod(logicalId, 'Local');
+  const workshop = mod(logicalId, 'Workshop', {
+    loadId: workshopLoadId,
+    sourceKey: 'workshop:123',
+    sourceKind: 'workshop',
+  });
+  const catalog = modsByLoadId([workshop, local]);
+  const aliases = [{ identity: { packageId: logicalId }, displayAlias: 'Shared' }];
+  const ordinaryEntry = { packageId: logicalId, sourceKey: workshop.sourceKey };
+  const explicitEntry = { packageId: workshopLoadId, sourceKey: local.sourceKey };
+  expect(resolveInstalledMod(ordinaryEntry, catalog)).toBe(local);
+  expect(resolveInstalledMod(explicitEntry, catalog)).toBe(workshop);
+  expect(logicalIdentity(explicitEntry, catalog).packageId).toBe(logicalId);
+  expect(labelForIdentity(ordinaryEntry, aliases, catalog)).toBe('Shared');
+  expect(labelForIdentity(explicitEntry, aliases, catalog)).toBe('Shared');
+
+  const literal = mod(workshopLoadId, 'Different author');
+  expect(labelForIdentity(explicitEntry, aliases, modsByLoadId([local, literal]))).toBe(
+    'Different author',
+  );
+  const localOnly = modsByLoadId([local]);
+  expect(resolveInstalledMod(explicitEntry, localOnly)).toBe(local);
+  expect(resolveInstalledMod({ packageId: `${workshopLoadId}_steam` }, localOnly)).toBeUndefined();
+});
+
+it('does not derive a physical source key from an ambiguous loading ID', () => {
+  const candidate = mod('example.mod', 'Candidate', { candidateLoadId: 'example.mod' });
+  const catalog = modsByLoadId([candidate]);
+  const entry = { packageId: candidate.packageId, sourceKey: 'previous-choice' };
+  expect(resolveInstalledMod(entry, catalog)).toBe(candidate);
+  expect(resolveSourceKey(entry, catalog)).toBeNull();
+});
 
 describe('identity base labels', () => {
   it('returns the official display name for official mods', () => {
@@ -119,7 +157,7 @@ it('resolves a saved local mod to its renamed folder in the rebuilt catalog', ()
   const original = mod('foo.bar', 'Foo Bar', { sourceKey: 'C:/Mods/FooBar' });
   const savedIdentity = identityForMod(original);
   const renamed = mod('foo.bar', 'Foo Bar', { sourceKey: 'C:/Mods/FooBar-Renamed' });
-  const catalog = primaryModsByPackageId([renamed]);
+  const catalog = modsByLoadId([renamed]);
 
   expect(resolveInstalledMod(savedIdentity, catalog)?.sourceKey).toBe('C:/Mods/FooBar-Renamed');
   expect(savedIdentity.sourceKey).toBe('C:/Mods/FooBar');

@@ -1,5 +1,6 @@
 import { createEntryId } from './ids';
-import { normalizePackageId } from '@/domain/mods/identity';
+import { normalizePackageId, resolveLoadId } from '@/domain/mods/identity';
+import { isPackageAddressableMod, modsByLoadId } from '@/domain/mods/catalog';
 import type { ModListDto, ModListEntryDto, ModMetadataDto } from '@/commands';
 import { normalizeModList } from '@/domain/mod-list/normalize';
 import {
@@ -49,8 +50,17 @@ export function unintroducedMods(
   mods: ModMetadataDto[],
   entries: ModListEntryDto[],
 ): ModMetadataDto[] {
-  const introduced = new Set(allStructuredPackages(entries).map(normalizePackageId));
-  return mods.filter((mod) => !introduced.has(normalizePackageId(mod.packageId)));
+  const installed = modsByLoadId(mods);
+  const introduced = new Set(
+    allStructuredPackages(entries).map(
+      (loadId) => resolveLoadId(loadId, installed)?.loadId ?? normalizePackageId(loadId),
+    ),
+  );
+  return mods.filter(
+    (mod) =>
+      !mod.valid ||
+      (isPackageAddressableMod(mod) && !introduced.has(normalizePackageId(mod.loadId))),
+  );
 }
 
 export function modListReducer(

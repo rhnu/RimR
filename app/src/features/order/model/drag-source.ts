@@ -48,7 +48,7 @@ export function resolveDragSource(
     for (const key of keys) {
       const mod = selection.modByCatalogKey.get(key);
       if (!mod || !isPackageAddressableMod(mod)) continue;
-      const packageId = normalizePackageId(mod.packageId);
+      const packageId = normalizePackageId(mod.loadId);
       if (packageIds.has(packageId)) continue;
       packageIds.add(packageId);
       mods.push(mod);

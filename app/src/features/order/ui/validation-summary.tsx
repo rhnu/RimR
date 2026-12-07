@@ -17,7 +17,11 @@ import { SeverityIcon } from '@/features/diagnostics/severity-icon';
 import { cn } from '@/lib/utils';
 import type { OrderValidation } from '../hooks/use-order-validation';
 import type { OrderDiagnosticScope } from '../model/diagnostic-targets';
-import { DiagnosticReport, type DiagnosticActions } from './diagnostic-report';
+import {
+  DiagnosticReport,
+  type DiagnosticActions,
+  type DiagnosticSources,
+} from './diagnostic-report';
 
 const PHASE_MESSAGES = {
   idle: 'order.validation.unchecked',
@@ -134,6 +138,7 @@ export function ValidationReportDialog({
   commands,
   onOpenChange,
   onClosed,
+  sources,
 }: {
   scope: OrderDiagnosticScope | null;
   phase: OrderValidation['phase'];
@@ -143,6 +148,7 @@ export function ValidationReportDialog({
   commands: DiagnosticActions;
   onOpenChange: (open: boolean) => void;
   onClosed: () => void;
+  sources: DiagnosticSources;
 }) {
   const { t } = useTranslation();
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -173,6 +179,11 @@ export function ValidationReportDialog({
             diagnostics={diagnostics}
             modByPackageId={modByPackageId}
             commands={commands}
+            sources={{
+              ...sources,
+              onCopyWorkshop: (mod, origin) =>
+                sources.onCopyWorkshop?.(mod, origin, titleRef.current),
+            }}
             subjectPackageId={scope?.kind === 'mod' ? scope.identities[0].packageId : undefined}
             showClean={phase === 'ready'}
             allowSelection

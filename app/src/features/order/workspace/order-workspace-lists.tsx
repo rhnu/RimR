@@ -10,6 +10,7 @@ import {
 } from '../model';
 import type { createDiagnosticTargets, OrderDiagnosticTarget } from '../model/diagnostic-targets';
 import { workshopUnsubscribeScope } from '../model/workshop-unsubscribe';
+import { workshopCopyTargetForRow, type OpenWorkshopCopy } from '../model/workshop-copy';
 import { ActiveModsPanel } from '../ui/active-mods-panel';
 import type { OrderRowMenuActions, RowDiagnosticNavigation } from '../ui/order-row-menu';
 import { InactiveModsPanel } from '../ui/inactive-mods-panel';
@@ -45,15 +46,16 @@ type OrderListsProps = {
   onOpenDiagnosticScope: RowDiagnosticNavigation['openScope'];
   diagnosticActions: RowDiagnosticNavigation['actions'];
   onOpenWorkshopUnsubscribe: OrderRowMenuActions['workshopUnsubscribe']['open'];
+  onOpenWorkshopCopy: OpenWorkshopCopy;
 };
 
 export function OrderWorkspaceLists(props: OrderListsProps) {
   const rows = useListRows(props);
-  const { activeRows } = props.derived;
+  const { activeRows, modByPackageId } = props.derived;
   const { selectedEntryIds } = props.selection;
   const selectedActiveTags = useMemo(
-    () => selectedActiveModIdentities(activeRows, selectedEntryIds),
-    [activeRows, selectedEntryIds],
+    () => selectedActiveModIdentities(activeRows, selectedEntryIds, modByPackageId),
+    [activeRows, selectedEntryIds, modByPackageId],
   );
   return (
     <>
@@ -63,23 +65,21 @@ export function OrderWorkspaceLists(props: OrderListsProps) {
   );
 }
 
-function useListRows({
+function useRowMenuActions({
   settings,
   entries,
   selection,
   derived,
-  preview,
   diagnostics,
   onOpenDiagnosticScope,
   diagnosticActions,
   onOpenWorkshopUnsubscribe,
+  onOpenWorkshopCopy,
 }: OrderListsProps) {
   const { aliases } = settings;
   const { selectedEntryIds, selectedInactiveCatalogKeys } = selection;
   const { activeRows, sortedInactiveMods, modByPackageId, modByCatalogKey } = derived;
-  const open = useOpenHandlers();
-  const tagCommands = useTagCommands();
-  const rowMenu = useMemo<OrderRowMenuActions>(
+  return useMemo<OrderRowMenuActions>(
     () => ({
       diagnostics: {
         scopeForTarget: (target: OrderDiagnosticTarget) => {
@@ -111,6 +111,10 @@ function useListRows({
           }),
         open: onOpenWorkshopUnsubscribe,
       },
+      workshopCopy: {
+        targetForRow: (target) => workshopCopyTargetForRow(target, modByPackageId),
+        open: onOpenWorkshopCopy,
+      },
     }),
     [
       diagnostics,
@@ -125,11 +129,19 @@ function useListRows({
       sortedInactiveMods,
       modByPackageId,
       onOpenWorkshopUnsubscribe,
+      onOpenWorkshopCopy,
     ],
   );
+}
+
+function useListRows(props: OrderListsProps) {
+  const { settings, derived, diagnostics, preview } = props;
+  const open = useOpenHandlers();
+  const tagCommands = useTagCommands();
+  const rowMenu = useRowMenuActions(props);
   return {
     ...settings,
-    modByPackageId,
+    modByPackageId: derived.modByPackageId,
     diagnosticsForTarget: diagnostics.forTarget,
     rowMenu,
     onWarmFileInfo: preview.warmModPreview,

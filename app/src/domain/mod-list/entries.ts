@@ -1,13 +1,11 @@
 import type { ModIdentityDto, ModListEntryDto, ModMetadataDto } from '@/commands';
-import { identityForMod, normalizePackageId } from '@/domain/mods/identity';
+import { identityForMod, normalizePackageId, resolveLoadId } from '@/domain/mods/identity';
+import type { LoadableMod } from '@/domain/mods/catalog';
 import { createEntryId } from './ids';
 import type { EntryIdGenerator, GroupChild, ModEntry } from './types';
 
-export function modEntry(
-  mod: ModMetadataDto,
-  generate: EntryIdGenerator = createEntryId,
-): ModEntry {
-  return { kind: 'mod', id: generate(), active: true, identity: identityForMod(mod) };
+export function modEntry(mod: LoadableMod, generate: EntryIdGenerator = createEntryId): ModEntry {
+  return { kind: 'mod', id: generate(), active: true, identity: loadingIdentity(mod) };
 }
 
 export function modEntryFromPackage(
@@ -17,15 +15,15 @@ export function modEntryFromPackage(
   generate: EntryIdGenerator = createEntryId,
 ): ModEntry {
   const key = normalizePackageId(packageId);
-  const mod = catalogByPackage.get(key);
-  return mod
-    ? modEntry(mod, generate)
-    : {
-        kind: 'mod',
-        id: generate(),
-        active: true,
-        identity: identityByPackage.get(key) ?? { packageId: key },
-      };
+  const mod = resolveLoadId(key, catalogByPackage);
+  return {
+    kind: 'mod',
+    id: generate(),
+    active: true,
+    identity: mod
+      ? { ...identityForMod(mod), packageId: key }
+      : (identityByPackage.get(key) ?? { packageId: key }),
+  };
 }
 
 export function separatorEntry(
@@ -38,10 +36,14 @@ export function separatorEntry(
 }
 
 export function groupChild(
-  mod: ModMetadataDto,
+  mod: LoadableMod,
   generate: EntryIdGenerator = createEntryId,
 ): GroupChild {
-  return { id: generate(), active: true, identity: identityForMod(mod) };
+  return { id: generate(), active: true, identity: loadingIdentity(mod) };
+}
+
+function loadingIdentity(mod: LoadableMod): ModIdentityDto {
+  return { ...identityForMod(mod), packageId: normalizePackageId(mod.loadId) };
 }
 
 export function groupChildFromEntry(entry: ModEntry): GroupChild {

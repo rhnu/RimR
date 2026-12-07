@@ -1,10 +1,63 @@
 import { flattenModListEntries } from './normalize';
 import { describe, expect, it } from 'vitest';
-import { baseModList, catalogMods } from '@/domain/mod-list/test-fixtures';
-import { modListReducer } from '@/domain/mod-list/reducer';
+import { baseModList, catalogMods, mod } from '@/domain/mod-list/test-fixtures';
+import {
+  classifyMissingEntries,
+  modListReducer,
+  unintroducedMods,
+} from '@/domain/mod-list/reducer';
+import { buildApplyProjection } from '@/domain/mod-list/diff';
+import { modsByLoadId } from '@/domain/mods/catalog';
 import { syncModListFromGame } from './sync-from-game';
 
 const generate = () => 'f23e1419-0a57-4c52-8d41-d0e089091c9b';
+
+it('keeps both copies through sync and projects their exact load IDs for Apply', () => {
+  const packageId = 'example.mod';
+  const workshopLoadId = 'example.mod_steam';
+  const local = mod(packageId, 'Local copy');
+  const workshop = mod(packageId, 'Workshop copy', {
+    loadId: workshopLoadId,
+    sourceKey: 'workshop:copy',
+    sourceKind: 'workshop',
+  });
+  const original = baseModList([
+    {
+      kind: 'mod',
+      id: 'existing',
+      active: true,
+      identity: { packageId, sourceKey: workshop.sourceKey },
+    },
+  ]);
+  const sources = [workshop, local];
+  const { modList } = syncModListFromGame(original, [workshopLoadId, packageId], sources, generate);
+
+  expect(modList.entries).toMatchObject([
+    { identity: { packageId: workshopLoadId, sourceKey: workshop.sourceKey } },
+    { id: 'existing', identity: { packageId } },
+  ]);
+  expect(buildApplyProjection(modList, modsByLoadId(sources)).activeMods).toEqual([
+    workshopLoadId,
+    packageId,
+  ]);
+  expect(buildApplyProjection(modList, modsByLoadId([local]))).toEqual({
+    activeMods: [workshopLoadId],
+    events: [{ kind: 'sameCopySkipped', packageId, first: workshopLoadId }],
+  });
+});
+
+it('keeps a stale suffix in the draft when the game can load the remaining copy', () => {
+  const ordinary = mod('example.mod', 'Remaining copy');
+  const staleId = 'example.mod_steam';
+  const { modList } = syncModListFromGame(baseModList([]), [staleId], [ordinary], generate);
+  expect(flattenModListEntries(modList.entries)).toEqual([staleId]);
+  expect(classifyMissingEntries(modList, [ordinary]).active).toEqual([]);
+  expect(unintroducedMods([ordinary], modList.entries)).toEqual([]);
+  expect(buildApplyProjection(modList, modsByLoadId([ordinary]))).toEqual({
+    activeMods: [staleId],
+    events: [],
+  });
+});
 
 describe('order model game sync', () => {
   it('syncs game order while preserving compatible groups and separators', () => {

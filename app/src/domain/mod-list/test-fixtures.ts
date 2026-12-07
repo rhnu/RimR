@@ -10,6 +10,8 @@ export function mod(
     sourceKind: 'local',
     workshopFileId: null,
     packageId,
+    loadId: packageId.trim().toLowerCase(),
+    candidateLoadId: null,
     path: `C:/RimWorld/Mods/${packageId}`,
     modifiedAtMs: 1,
     name,

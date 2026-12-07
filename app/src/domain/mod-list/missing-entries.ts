@@ -1,5 +1,7 @@
 import type { ModListDto, ModListEntryDto, ModMetadataDto } from '@/commands';
 import { normalizeModList } from '@/domain/mod-list/normalize';
+import { modsByLoadId } from '@/domain/mods/catalog';
+import { resolveLoadId } from '@/domain/mods/identity';
 
 export type MissingEntryClassification = {
   active: string[];
@@ -10,7 +12,7 @@ export function classifyMissingEntries(
   modList: ModListDto,
   catalogMods: ModMetadataDto[],
 ): MissingEntryClassification {
-  const installed = new Set(catalogMods.map((mod) => mod.packageId));
+  const installed = modsByLoadId(catalogMods);
   const active: string[] = [];
   const inactive: string[] = [];
   for (const entry of modList.entries) {
@@ -59,8 +61,12 @@ export function removeMissingEntries(modList: ModListDto, packageIds: string[]):
   return normalizeModList({ ...modList, entries });
 }
 
-function collectMissingPackage(packageId: string, installed: Set<string>, active: string[]): void {
-  if (installed.has(packageId)) return;
+function collectMissingPackage(
+  packageId: string,
+  installed: ReadonlyMap<string, ModMetadataDto>,
+  active: string[],
+): void {
+  if (resolveLoadId(packageId, installed)) return;
   if (!active.includes(packageId)) {
     active.push(packageId);
   }

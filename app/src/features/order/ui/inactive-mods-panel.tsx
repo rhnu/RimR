@@ -188,7 +188,11 @@ function StructuredInactiveEntryPanelRow({
       aliases={props.aliases}
       tagDefs={props.tagDefs}
       modTags={props.modTags}
-      tagTargetIdentities={tagTargetsForEntry(row.entry, selectedActiveTagIdentities)}
+      tagTargetIdentities={tagTargetsForEntry(
+        row.entry,
+        selectedActiveTagIdentities,
+        props.modByPackageId,
+      )}
       modByPackageId={props.modByPackageId}
       onWarmFileInfo={props.onWarmFileInfo}
       onSelect={props.onSelectEntry}

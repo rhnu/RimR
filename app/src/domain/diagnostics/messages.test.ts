@@ -1,9 +1,11 @@
+import { mod as fixtureMod } from '@/domain/mod-list/test-fixtures';
 import { describe, expect, it } from 'vitest';
 import { createInstance } from 'i18next';
 import en from '@/i18n/locales/en.json';
 import zhCN from '@/i18n/locales/zh-CN.json';
 import type { DiagnosticDto, DiagnosticSuppressionDto, ModMetadataDto } from '@/commands';
 import { formatPackageLabel, presentDiagnostic } from '@/domain/diagnostics/messages';
+import { modsByCatalogKey, modsByLoadId } from '@/domain/mods/catalog';
 
 function diagnostic(overrides: Partial<DiagnosticDto> = {}): DiagnosticDto {
   return {
@@ -26,33 +28,7 @@ function diagnostic(overrides: Partial<DiagnosticDto> = {}): DiagnosticDto {
 }
 
 function mod(id: string, name: string | null): ModMetadataDto {
-  return {
-    sourceKey: `key.${id}`,
-    sourceKind: 'local',
-    workshopFileId: null,
-    packageId: id,
-    path: `mods/${id}`,
-    modifiedAtMs: 0,
-    name,
-    authors: [],
-    supportedVersions: [],
-    description: null,
-    modVersion: null,
-    url: null,
-    modIconPath: null,
-    steamAppId: null,
-    hasAssemblies: false,
-    rules: {
-      loadAfter: [],
-      loadBefore: [],
-      forceLoadAfter: [],
-      forceLoadBefore: [],
-      incompatibleWith: [],
-      modDependencies: [],
-    },
-    valid: true,
-    dataMalformed: false,
-  };
+  return fixtureMod(id, id, { name, path: `mods/${id}`, sourceKey: `key.${id}` });
 }
 
 async function translator(locale = 'en') {
@@ -188,6 +164,69 @@ describe('mod relationship diagnostics', () => {
       expect.objectContaining({ label: '循环顺序', value: 'Alpha → Gamma → Beta → Alpha' }),
     );
   });
+});
+
+it('identifies a Workshop conflict and presents each physical source for review', async () => {
+  const t = await translator();
+  const packageId = 'example.mod';
+  const local = mod(packageId, 'Local fork');
+  const workshop: ModMetadataDto = {
+    ...mod(packageId, 'Uncertain Workshop copy'),
+    sourceKey: 'workshop:101',
+    path: 'workshop/101',
+    sourceKind: 'workshop',
+    workshopFileId: '101',
+    loadId: 'example.mod_steam',
+    candidateLoadId: 'example.mod_steam',
+  };
+  const other: ModMetadataDto = {
+    ...workshop,
+    name: 'Other Workshop copy',
+    sourceKey: 'workshop:102',
+    path: 'workshop/102',
+    workshopFileId: '102',
+    loadId: null,
+  };
+  const sources = [local, workshop, other];
+  const [location, ...relatedLocations] = sources.map((source) => ({
+    sourceKey: source.sourceKey,
+    path: `${source.path}/About/About.xml`,
+    xmlPath: null,
+    line: null,
+    col: null,
+    byteOffset: null,
+  }));
+  const item = diagnostic({
+    code: 'packageIdDuplicate',
+    location,
+    relatedLocations,
+    relatedPackages: [packageId, 'example.mod_steam'],
+    params: {
+      packageId,
+      loadIds: 'example.mod, example.mod_steam',
+      uncertainLoadIds: 'example.mod_steam',
+    },
+  });
+  const result = presentDiagnostic(item, t, modsByLoadId(sources), modsByCatalogKey(sources));
+  expect(result.summary).toBe('Multiple Workshop copies share this package ID');
+  expect(result.details).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        label: 'Local copy (example.mod)',
+        value: 'Local fork\nmods/example.mod',
+      }),
+      expect.objectContaining({
+        label: 'Workshop candidate for example.mod_steam (game source uncertain)',
+        value: 'Uncertain Workshop copy\nworkshop/101\nWorkshop ID 101',
+        workshopSourceKey: 'workshop:101',
+      }),
+      expect.objectContaining({
+        label: 'Workshop candidate for example.mod_steam (game source uncertain)',
+        value: 'Other Workshop copy\nworkshop/102\nWorkshop ID 102',
+        workshopSourceKey: 'workshop:102',
+      }),
+    ]),
+  );
 });
 
 describe('installation diagnostics', () => {

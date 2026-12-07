@@ -84,7 +84,7 @@ current 仓储只读写当前命名空间。legacy 只解码旧配置、旧库�
 
 `entries` 是列表结构与顺序的唯一事实。`activeMods` 必须派生；不能为修复不一致而在多个层分别维护两份数组。`ModListId`、`EntryId`、`TagId` 是独立 UUID v4 强类型，不能从名称或 package ID 派生。迁移和导入分配新身份时要同时维护全部引用。
 
-package ID 用于逻辑模组与共享别名、标签；source 用于具体安装副本和文件操作。扫描保持稳定排序并接收显式目标游戏版本。不要以来源路径代替逻辑身份，也不要仅凭 package ID 执行文件删除。
+逻辑 package ID 关联依赖、共享别名和标签。列表条目、同步和 Apply 使用游戏加载标识。文件操作通过 source 定位具体安装副本。扫描接收显式目标游戏版本，由 [Rust 模组目录](../modules/rimr-core/src/domain/catalog.rs) 解析来源并通过生成绑定提供给前端。
 
 ## 前端状态归属
 

@@ -6,7 +6,7 @@ import type {
   SourceKindDto,
   TagDefDto,
 } from '@/commands';
-import { identityForMod, identityMatches } from '@/domain/mods/identity';
+import { findAlias, identityForMod, resolveInstalledMod } from '@/domain/mods/identity';
 import { tagIdsForIdentity } from '@/domain/mods/tags';
 
 export type SmartSearchTermKind = 'text' | 'tag' | 'source' | 'group';
@@ -183,16 +183,17 @@ function candidateForIdentity(
   identity: ModIdentityDto,
   context: SmartSearchContext,
   options: SmartSearchCandidateOptions = {},
-  mod = context.modByPackageId.get(identity.packageId),
+  mod = resolveInstalledMod(identity, context.modByPackageId),
 ): SearchCandidate {
-  const tagNames = tagNamesForIdentity(identity, context);
+  const logical = mod ? identityForMod(mod) : identity;
+  const tagNames = tagNamesForIdentity(logical, context);
   const groupNames = options.groupName ? [normalize(options.groupName)] : [];
-  const sourceKind = mod?.sourceKind ?? identity.sourceKind ?? null;
+  const sourceKind = mod?.sourceKind ?? null;
   const fields = [
-    aliasForIdentity(context.aliases, identity),
+    findAlias(context.aliases, logical)?.displayAlias,
     mod?.name,
     identity.packageId,
-    identity.sourceKey,
+    mod?.loadId,
     mod?.sourceKey,
     sourceKind,
     ...(mod?.authors ?? []),
@@ -213,13 +214,6 @@ function tagNamesForIdentity(identity: ModIdentityDto, context: SmartSearchConte
     .map((id) => defById.get(id))
     .filter((name): name is string => Boolean(name))
     .map(normalize);
-}
-
-function aliasForIdentity(
-  aliases: DisplayAliasDto[],
-  identity: ModIdentityDto,
-): string | undefined {
-  return aliases.find((alias) => identityMatches(alias.identity, identity))?.displayAlias;
 }
 
 function sourceKindsForTerm(value: string): SourceKindDto[] | null {

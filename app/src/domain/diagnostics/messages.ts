@@ -5,14 +5,15 @@ import type {
   DiagnosticSuppressionDto,
   ModMetadataDto,
 } from '@/commands';
-import { normalizePackageId } from '@/domain/mods/identity';
+import { baseDisplayName, normalizePackageId, resolveLoadId } from '@/domain/mods/identity';
 import { officialDisplayName } from '@/domain/mods/official-content';
+import { sourceCatalogItemKey } from '@/domain/mods/catalog';
 import type en from '@/i18n/locales/en.json';
 
 export type DiagnosticPresentation = {
   summary: string;
   subject?: { packageId: string; label: string };
-  details: { label: string; value: string; mono?: boolean }[];
+  details: { label: string; value: string; mono?: boolean; workshopSourceKey?: string }[];
 };
 
 type Diagnostic = DiagnosticDto | DiagnosticSuppressionDto;
@@ -32,6 +33,7 @@ export function presentDiagnostic(
   item: Diagnostic,
   t: TFunction,
   mods: ReadonlyMap<string, ModMetadataDto>,
+  modsBySource?: ReadonlyMap<string, ModMetadataDto>,
 ): DiagnosticPresentation {
   const live = 'location' in item ? item : undefined;
   const saved = 'sourceKeys' in item ? item : item.suppression;
@@ -40,11 +42,15 @@ export function presentDiagnostic(
   const addDetail: AddDetail = (key, value, mono) => {
     if (value) details.push({ label: t(`diagnostics.details.${key}`), value, mono });
   };
-  const context = { live, saved, locations, t, mods, addDetail };
+  const context = { live, saved, locations, t, mods, modsBySource, addDetail };
   const { summary, subject, packageIds } = describeDiagnostic(item, context);
   addDetail(packageIds.size === 1 ? 'packageId' : 'packageIds', [...packageIds].join(', '), true);
-  if (item.code === 'packageIdDuplicate') {
-    addDuplicateLocations(item, context);
+  if (
+    item.code === 'packageIdDuplicate' ||
+    item.code === 'packageIdLocalOverride' ||
+    item.code === 'bothCopiesActive'
+  ) {
+    addDuplicateLocations(item, context, details);
   } else {
     const relatedLocation =
       item.code === 'gameVersionUnsupported' ? 'noVersionWarningList' : 'relatedLocation';
@@ -62,6 +68,7 @@ type DiagnosticContext = {
   locations: DiagnosticLocationDto[];
   t: TFunction;
   mods: ReadonlyMap<string, ModMetadataDto>;
+  modsBySource?: ReadonlyMap<string, ModMetadataDto>;
   addDetail: AddDetail;
 };
 
@@ -72,7 +79,7 @@ function describeDiagnostic(item: Diagnostic, context: DiagnosticContext) {
   if (packageId) packageIds.add(packageId);
   const labelFor = (id: string) => {
     const normalized = normalizePackageId(id);
-    return mods.get(normalized)?.name?.trim() || officialDisplayName(normalized) || id;
+    return resolveLoadId(normalized, mods)?.name?.trim() || officialDisplayName(normalized) || id;
   };
 
   let summary: string;
@@ -81,6 +88,8 @@ function describeDiagnostic(item: Diagnostic, context: DiagnosticContext) {
     case 'gameVersionUnsupported':
     case 'configModMissing':
     case 'activeModMissing':
+    case 'packageIdLocalOverride':
+    case 'bothCopiesActive':
     case 'packageIdDuplicate': {
       const id = packageId ?? (packageIds.size === 1 ? item.relatedPackages[0] : undefined);
       if (id) subject = { packageId: id, label: labelFor(id) };
@@ -136,12 +145,14 @@ type SinglePackageCode =
   | 'gameVersionUnsupported'
   | 'configModMissing'
   | 'activeModMissing'
+  | 'packageIdLocalOverride'
+  | 'bothCopiesActive'
   | 'packageIdDuplicate';
 
 function summarizeSinglePackage(
   code: SinglePackageCode,
   item: Diagnostic,
-  { t, live, locations, saved, addDetail }: DiagnosticContext,
+  { t, live, locations, saved, modsBySource, addDetail }: DiagnosticContext,
 ): string {
   if (code === 'gameVersionUnsupported') {
     const version =
@@ -158,6 +169,17 @@ function summarizeSinglePackage(
     }
   }
   if (code === 'packageIdDuplicate') {
+    const sources = locations.flatMap((location) => {
+      const mod = modAtLocation(location, modsBySource);
+      return mod ? [mod.sourceKind] : [];
+    });
+    if (sources.includes('expansion')) return t('diagnostics.officialCopyConflict');
+    if (sources.filter((kind) => kind === 'workshop').length > 1) {
+      return t('diagnostics.workshopCopyConflict');
+    }
+    if (sources.filter((kind) => kind === 'local').length > 1) {
+      return t('diagnostics.localCopyConflict');
+    }
     const count = Math.max(locations.length, saved?.sourceKeys.length ?? 0);
     if (count > 1) return t('diagnostics.duplicateCopies', { count });
   }
@@ -191,12 +213,40 @@ function summarizeCycle(
 
 function addDuplicateLocations(
   item: Diagnostic,
-  { locations, saved, addDetail }: DiagnosticContext,
+  { locations, saved, t, modsBySource, addDetail }: DiagnosticContext,
+  details: DiagnosticPresentation['details'],
 ) {
+  addDetail('loadIds', param(item, 'loadIds'), true);
+  addDetail('uncertainLoadIds', param(item, 'uncertainLoadIds'), true);
   if (locations.length > 0) {
-    // The backend puts the effective copy first in the structured locations.
     for (const [index, location] of locations.entries()) {
-      addDetail(index === 0 ? 'loadedCopy' : 'shadowedCopy', formatLocation(location), true);
+      const mod = modAtLocation(location, modsBySource);
+      if (mod) {
+        const key = mod.candidateLoadId
+          ? 'candidateCopy'
+          : mod.loadId
+            ? 'loadableCopy'
+            : 'installedCopy';
+        const label = t(`diagnostics.details.${key}`, {
+          loadId: mod.candidateLoadId ?? mod.loadId,
+          source: t(`diagnostics.sources.${mod.sourceKind}`),
+        });
+        const workshopId =
+          mod.workshopFileId && t('order.unsubscribe.workshopId', { id: mod.workshopFileId });
+        details.push({
+          label,
+          value: [baseDisplayName(mod), mod.path, workshopId].filter(Boolean).join('\n'),
+          mono: true,
+          workshopSourceKey:
+            mod.valid && mod.sourceKind === 'workshop' && mod.workshopFileId
+              ? mod.sourceKey
+              : undefined,
+        });
+      } else {
+        const hasLoadIds = param(item, 'loadIds') || param(item, 'uncertainLoadIds');
+        const key = hasLoadIds ? 'location' : index === 0 ? 'loadedCopy' : 'shadowedCopy';
+        addDetail(key, formatLocation(location), true);
+      }
     }
     return;
   }
@@ -210,6 +260,15 @@ function addDuplicateLocations(
   const paths = param(item, 'paths');
   if (paths) addDetail('location', paths, true);
   else for (const source of saved?.sourceKeys ?? []) addDetail('source', source, true);
+}
+
+function modAtLocation(
+  location: DiagnosticLocationDto,
+  modsBySource: ReadonlyMap<string, ModMetadataDto> | undefined,
+): ModMetadataDto | undefined {
+  return location.sourceKey
+    ? modsBySource?.get(sourceCatalogItemKey(location.sourceKey))
+    : undefined;
 }
 
 function param(item: Diagnostic, key: string): string | undefined {
@@ -253,7 +312,7 @@ export function formatPackageLabel(
   packageId: string,
   modByPackageId: Map<string, ModMetadataDto>,
 ): string {
-  const mod = modByPackageId.get(packageId);
+  const mod = resolveLoadId(packageId, modByPackageId);
   const name = mod?.name ?? officialDisplayName(packageId);
   return name ? `${name} (${packageId})` : packageId;
 }

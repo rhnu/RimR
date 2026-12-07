@@ -6,6 +6,7 @@ import {
   inactiveCatalogSortableId,
 } from '@/features/order/dnd-ids';
 import { catalogItemKey } from '@/domain/mods/catalog';
+import { resolveInstalledMod } from '@/domain/mods/identity';
 import type { InactiveRow, InactiveSortOptions } from './inactive-selectors-types';
 import { sortGroupBlocks, sortOrdinaryRows } from './inactive-sorting';
 
@@ -73,7 +74,7 @@ function inactiveModEntryRenderRows(
       entry,
       entryId: entry.id,
       depth: 0,
-      missing: !modByPackageId.has(entry.identity.packageId),
+      missing: !resolveInstalledMod(entry.identity, modByPackageId),
     },
   ];
 }
@@ -91,7 +92,7 @@ function inactiveGroupRenderRows(
       entry,
       entryId: entry.id,
       depth: 0,
-      missing: children.every((child) => !modByPackageId.has(child.identity.packageId)),
+      missing: children.every((child) => !resolveInstalledMod(child.identity, modByPackageId)),
     },
     ...children.map((child) => ({
       kind: 'child' as const,
@@ -100,7 +101,7 @@ function inactiveGroupRenderRows(
       child,
       parent: entry,
       depth: 1 as const,
-      missing: !modByPackageId.has(child.identity.packageId),
+      missing: !resolveInstalledMod(child.identity, modByPackageId),
     })),
   ];
 }

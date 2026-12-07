@@ -15,7 +15,7 @@ import { FilterInput } from '@/components/ui/filter-input';
 import { Col, Row } from '@/components/ui/layout';
 import { collectDiagnostics, filterSuppressions } from '@/domain/diagnostics/suppression';
 import { presentDiagnostic } from '@/domain/diagnostics/messages';
-import { primaryModsByPackageId } from '@/domain/mods/catalog';
+import { modsByCatalogKey, modsByLoadId } from '@/domain/mods/catalog';
 import { flattenModListEntries } from '@/domain/mod-list/normalize';
 import { DiagnosticDetails } from '@/features/diagnostics/diagnostic-details';
 import { useCatalogSnapshot } from '@/queries/catalog';
@@ -147,8 +147,9 @@ function useSuppressionManagerState() {
     }
     return byRuleKey;
   }, [scan.data, currentValidation]);
-  const modByPackageId = useMemo(
-    () => primaryModsByPackageId(scan.data?.catalog.mods ?? []),
+  const modByPackageId = useMemo(() => modsByLoadId(scan.data?.catalog.mods ?? []), [scan.data]);
+  const modByCatalogKey = useMemo(
+    () => modsByCatalogKey(scan.data?.catalog.mods ?? []),
     [scan.data],
   );
   const [query, setQuery] = useState('');
@@ -159,7 +160,6 @@ function useSuppressionManagerState() {
     () => filterSuppressions(commands.rules, query, code, version, modByPackageId),
     [commands.rules, query, code, version, modByPackageId],
   );
-  const selectedRules = visible.filter((rule) => selected.has(rule.key));
   const codes = [...new Set(commands.rules.map((rule) => rule.code))];
   const versions = [
     ...new Set(commands.rules.flatMap((rule) => (rule.gameVersion ? [rule.gameVersion] : []))),
@@ -168,6 +168,7 @@ function useSuppressionManagerState() {
     commands,
     currentDiagnostics,
     modByPackageId,
+    modByCatalogKey,
     query,
     setQuery,
     code,
@@ -177,7 +178,7 @@ function useSuppressionManagerState() {
     selected,
     setSelected,
     visible,
-    selectedRules,
+    selectedRules: visible.filter((rule) => selected.has(rule.key)),
     codes,
     versions,
   };
@@ -238,11 +239,17 @@ function SuppressionRuleRow({
 }) {
   const { t } = useTranslation();
   const id = useId();
-  const { selected, setSelected, currentDiagnostics, modByPackageId, commands } = view;
+  const { selected, setSelected, currentDiagnostics, modByPackageId, modByCatalogKey, commands } =
+    view;
   const current = currentDiagnostics.get(rule.key);
   const status = t(current ? 'suppression.matching' : 'suppression.dormant');
   const StatusIcon = current ? EyeOff : CircleDashed;
-  const { subject, summary, details } = presentDiagnostic(current ?? rule, t, modByPackageId);
+  const { subject, summary, details } = presentDiagnostic(
+    current ?? rule,
+    t,
+    modByPackageId,
+    modByCatalogKey,
+  );
   const messageId = `${id}-message`;
   const restoreLabel = t('suppression.restoreOne');
   const ruleDetails = [

@@ -7,6 +7,8 @@ import type {
   ApplyModListRequest,
   AppConfig,
   CommandError,
+  CopyWorkshopModToLocalRequest,
+  CopyWorkshopModToLocalResultDto,
   CreateModListRequest,
   DeleteModListRequest,
   DetectedPaths,
@@ -120,6 +122,10 @@ type CommandContracts = {
   unsubscribe_workshop_items: {
     args: { request: UnsubscribeWorkshopItemsRequest };
     result: WorkshopUnsubscribeResultDto;
+  };
+  copy_workshop_mod_to_local: {
+    args: { request: CopyWorkshopModToLocalRequest };
+    result: CopyWorkshopModToLocalResultDto;
   };
   launch_game: {
     args: undefined;
@@ -261,6 +267,8 @@ export const rimrClient = {
     invokeCommand('open_steam_workshop_page', { request }),
   unsubscribeWorkshopItems: (request: UnsubscribeWorkshopItemsRequest) =>
     invokeCommand('unsubscribe_workshop_items', { request }),
+  copyWorkshopModToLocal: (request: CopyWorkshopModToLocalRequest) =>
+    invokeCommand('copy_workshop_mod_to_local', { request }),
   launchGame: () => invokeCommand('launch_game'),
   loadActiveList: () => invokeCommand('load_active_list'),
   validateActiveOrder: (request: ValidateActiveOrderRequest) =>

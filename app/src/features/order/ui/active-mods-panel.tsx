@@ -166,7 +166,11 @@ function renderActiveRow(
       aliases={props.aliases}
       tagDefs={props.tagDefs}
       modTags={props.modTags}
-      tagTargetIdentities={tagTargetsForEntry(row.entry, props.selectedTagIdentities)}
+      tagTargetIdentities={tagTargetsForEntry(
+        row.entry,
+        props.selectedTagIdentities,
+        props.modByPackageId,
+      )}
       modByPackageId={props.modByPackageId}
       diagnostics={props.diagnosticsForTarget({ kind: 'entry', entry: row.entry })}
       rowMenu={props.rowMenu}

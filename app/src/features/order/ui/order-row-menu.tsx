@@ -1,4 +1,4 @@
-import { EyeOff, ListChecks, Unlink } from 'lucide-react';
+import { Copy, EyeOff, ListChecks, Unlink } from 'lucide-react';
 import { useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -15,6 +15,7 @@ import type {
 } from '../model/diagnostic-targets';
 import type { DiagnosticActions } from './diagnostic-report';
 import type { WorkshopUnsubscribeScope } from '../model/workshop-unsubscribe';
+import type { OpenWorkshopCopy, WorkshopCopyTarget } from '../model/workshop-copy';
 import type { OrderRowTarget } from '../types';
 
 export type RowDiagnosticNavigation = {
@@ -32,6 +33,10 @@ type RowWorkshopUnsubscribe = {
 export type OrderRowMenuActions = {
   diagnostics: RowDiagnosticNavigation;
   workshopUnsubscribe: RowWorkshopUnsubscribe;
+  workshopCopy: {
+    targetForRow: (target: OrderRowTarget) => WorkshopCopyTarget | null;
+    open: OpenWorkshopCopy;
+  };
 };
 
 export function OrderRowMenu({
@@ -47,7 +52,9 @@ export function OrderRowMenu({
   actions: OrderRowMenuActions;
   onOpen?: () => void;
 }) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const copyTarget = open ? actions.workshopCopy.targetForRow(target) : null;
   const triggerRef = useRef<HTMLSpanElement>(null);
   const focusOrigin = useRef<HTMLElement | null>(null);
   const pendingAction = useRef<(() => void) | null>(null);
@@ -87,6 +94,20 @@ export function OrderRowMenu({
           }}
         />
         {children}
+        {copyTarget && (
+          <>
+            <ContextMenuSeparator />
+            <ContextMenuItem
+              onSelect={() => {
+                pendingAction.current = () =>
+                  actions.workshopCopy.open(copyTarget, focusOrigin.current);
+              }}
+            >
+              <Copy aria-hidden="true" className="size-4" />
+              {t('order.workshopCopy.title')}
+            </ContextMenuItem>
+          </>
+        )}
         <WorkshopUnsubscribeMenuItem
           target={target}
           action={actions.workshopUnsubscribe}

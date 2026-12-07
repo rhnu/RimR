@@ -3,12 +3,14 @@ import type { ModListDto, ModMetadataDto, ModTagBindingDto, TagDefDto } from '@/
 import type { DiagnosticItem } from '@/domain/diagnostics/suppression';
 import { useModFolderSize, useModPreview } from '@/queries/previews';
 import { currentModFolderSize, currentModPreview } from '@/domain/mods/file-info';
+import { confirmedSource, identityForMod } from '@/domain/mods/identity';
 import type { OrderDiagnosticTarget } from '../model/diagnostic-targets';
 import { deriveSelection } from '../model/metadata-selection';
 import type { Selection } from '../types';
 import { DiagnosticReport, type DiagnosticActions } from '../ui/diagnostic-report';
 import { MetadataPanel } from '../ui/metadata-panel';
 import { resolveModTags } from '../ui/tags-meta';
+import type { OpenWorkshopCopy } from '../model/workshop-copy';
 
 export function OrderInspector({
   draft,
@@ -18,6 +20,7 @@ export function OrderInspector({
   settings,
   diagnosticsForTarget,
   diagnosticActions,
+  onCopyWorkshop,
 }: {
   draft: ModListDto;
   selection: Selection;
@@ -26,11 +29,13 @@ export function OrderInspector({
   settings: { tagDefs: TagDefDto[]; modTags: ModTagBindingDto[] };
   diagnosticsForTarget: (target: OrderDiagnosticTarget) => DiagnosticItem[];
   diagnosticActions: DiagnosticActions;
+  onCopyWorkshop: OpenWorkshopCopy;
 }) {
   const view = selection
     ? deriveSelection(selection, draft, modByPackageId, modByCatalogKey)
     : null;
-  const sourceKey = view?.selectedMod?.sourceKey ?? null;
+  const selectedSource = selectedPhysicalMod(view, selection);
+  const sourceKey = selectedSource?.sourceKey ?? null;
   const folderSizeEnabled = useFolderSizeEnabled(sourceKey);
   const preview = useModPreview(sourceKey);
   const folderSize = useModFolderSize(sourceKey, folderSizeEnabled);
@@ -38,7 +43,11 @@ export function OrderInspector({
   const diagnosticTarget = selectedDiagnosticTarget(view, selection);
   const diagnostics = diagnosticTarget ? diagnosticsForTarget(diagnosticTarget) : [];
   const tags = view?.selectedModIdentity
-    ? resolveModTags(view.selectedModIdentity, settings.tagDefs, settings.modTags)
+    ? resolveModTags(
+        view.selectedMod ? identityForMod(view.selectedMod) : view.selectedModIdentity,
+        settings.tagDefs,
+        settings.modTags,
+      )
     : [];
   return (
     <MetadataPanel
@@ -50,6 +59,7 @@ export function OrderInspector({
             diagnostics={diagnostics}
             modByPackageId={modByPackageId}
             commands={diagnosticActions}
+            sources={{ modByCatalogKey, onCopyWorkshop }}
             subjectPackageId={view?.selectedModIdentity?.packageId}
           />
         ) : null
@@ -65,7 +75,9 @@ function selectedDiagnosticTarget(
   view: ReturnType<typeof deriveSelection> | null,
   selection: Selection,
 ): OrderDiagnosticTarget | null {
-  if (view?.selectedMod) return { kind: 'catalog', mod: view.selectedMod };
+  if (selection?.kind === 'mod' && selection.sourceKey && view?.selectedMod) {
+    return { kind: 'catalog', mod: view.selectedMod };
+  }
   if (view?.selectedModIdentity) {
     return {
       kind: selection?.kind === 'mod' && selection.sourceKey ? 'source' : 'mod',
@@ -73,6 +85,14 @@ function selectedDiagnosticTarget(
     };
   }
   return view?.selectedEntry ? { kind: 'entry', entry: view.selectedEntry } : null;
+}
+
+function selectedPhysicalMod(
+  view: ReturnType<typeof deriveSelection> | null,
+  selection: Selection,
+) {
+  const mod = view?.selectedMod ?? undefined;
+  return selection?.kind === 'mod' && selection.sourceKey ? mod : confirmedSource(mod);
 }
 
 function useFolderSizeEnabled(sourceKey: string | null): boolean {

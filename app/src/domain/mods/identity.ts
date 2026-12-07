@@ -15,12 +15,12 @@ export function labelForIdentity(
   aliases: DisplayAliasDto[],
   modByPackageId: Map<string, ModMetadataDto>,
 ): string {
-  return (
-    findAlias(aliases, identity)?.displayAlias ??
-    officialDisplayName(identity.packageId) ??
-    modByPackageId.get(normalizePackageId(identity.packageId))?.name ??
-    identity.packageId
-  );
+  const mod = resolveInstalledMod(identity, modByPackageId);
+  return mod
+    ? displayName(mod, aliases)
+    : (findAlias(aliases, identity)?.displayAlias ??
+        officialDisplayName(identity.packageId) ??
+        identity.packageId);
 }
 
 export function baseDisplayName(mod: ModMetadataDto): string {
@@ -31,11 +31,10 @@ export function baseLabelForIdentity(
   identity: ModIdentityDto,
   modByPackageId: Map<string, ModMetadataDto>,
 ): string {
-  return (
-    officialDisplayName(identity.packageId) ??
-    modByPackageId.get(normalizePackageId(identity.packageId))?.name ??
-    identity.packageId
-  );
+  const mod = resolveInstalledMod(identity, modByPackageId);
+  return mod
+    ? baseDisplayName(mod)
+    : (officialDisplayName(identity.packageId) ?? identity.packageId);
 }
 
 export function identityForMod(mod: ModMetadataDto): ModIdentityDto {
@@ -47,19 +46,45 @@ export function identityForMod(mod: ModMetadataDto): ModIdentityDto {
   };
 }
 
+/** Converts a list loading ID into the logical identity used by aliases and tags. */
+export function logicalIdentity(
+  identity: ModIdentityDto,
+  mods: ReadonlyMap<string, ModMetadataDto>,
+): ModIdentityDto {
+  const mod = resolveInstalledMod(identity, mods);
+  return mod ? identityForMod(mod) : identity;
+}
+
 /** Resolves a list entry to the installation currently selected by the catalog. */
 export function resolveInstalledMod(
   identity: ModIdentityDto,
   modByPackageId: ReadonlyMap<string, ModMetadataDto> | null | undefined,
 ): ModMetadataDto | undefined {
-  return modByPackageId?.get(normalizePackageId(identity.packageId));
+  return resolveLoadId(identity.packageId, modByPackageId);
+}
+
+/** Resolves an exact loading ID, falling back once for a stale Workshop suffix. */
+export function resolveLoadId(
+  loadId: string,
+  mods: ReadonlyMap<string, ModMetadataDto> | null | undefined,
+): ModMetadataDto | undefined {
+  const key = normalizePackageId(loadId);
+  const suffix = '_steam';
+  return (
+    mods?.get(key) ?? (key.endsWith(suffix) ? mods?.get(key.slice(0, -suffix.length)) : undefined)
+  );
 }
 
 export function resolveSourceKey(
   identity: ModIdentityDto,
   modByPackageId: ReadonlyMap<string, ModMetadataDto> | null | undefined,
 ): string | null {
-  return resolveInstalledMod(identity, modByPackageId)?.sourceKey ?? null;
+  return confirmedSource(resolveInstalledMod(identity, modByPackageId))?.sourceKey ?? null;
+}
+
+/** Returns a list entry's installation only when the scan resolves it unambiguously. */
+export function confirmedSource(mod: ModMetadataDto | undefined): ModMetadataDto | undefined {
+  return mod?.candidateLoadId ? undefined : mod;
 }
 
 export function findAlias(

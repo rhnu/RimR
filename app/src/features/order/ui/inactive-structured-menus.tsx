@@ -11,6 +11,7 @@ import type {
 import { ContextMenuItem } from '@/components/ui/context-menu';
 import { OpenModActionsMenuItems } from '@/features/order/ui/open-mod-actions-menu-items';
 import { TagMenuItems } from '@/components/mod/tags/tag-menu-items';
+import { confirmedSource, identityForMod } from '@/domain/mods/identity';
 import { tagIdsForIdentities } from '@/domain/mods/tags';
 import type { InactiveRenderRow } from '@/features/order/model';
 
@@ -125,7 +126,6 @@ export function InactiveChildMenu({
         onOpenSteamWorkshopPage={onOpenSteamWorkshopPage}
         tagDefs={tagDefs}
         modTags={modTags}
-        tagTargetIdentities={[row.child.identity]}
         onToggleModTag={onToggleModTag}
         onCreateTag={onCreateTag}
         onRenameTag={onRenameTag}
@@ -160,11 +160,12 @@ function ModEntryMenuItems({
   onOpenSteamWorkshopPage: (sourceKey: string, target: SteamWorkshopOpenTarget) => void;
 } & TagMenuProps) {
   const { t } = useTranslation();
-  const targetIdentities = tagTargetIdentities?.length ? tagTargetIdentities : [identity];
+  const logical = mod ? identityForMod(mod) : identity;
+  const targetIdentities = tagTargetIdentities?.length ? tagTargetIdentities : [logical];
   return (
     <>
       <OpenModActionsMenuItems
-        mod={mod}
+        mod={confirmedSource(mod)}
         onOpenModFolder={onOpenModFolder}
         onOpenSteamWorkshopPage={onOpenSteamWorkshopPage}
       />
@@ -173,7 +174,7 @@ function ModEntryMenuItems({
         {t('order.context.editAlias')}
       </ContextMenuItem>
       <TagMenuItems
-        identity={identity}
+        identity={logical}
         tagDefs={tagDefs}
         boundTagIds={tagIdsForIdentities(modTags, targetIdentities)}
         onToggleTag={(tagId) => onToggleModTag(targetIdentities, tagId)}

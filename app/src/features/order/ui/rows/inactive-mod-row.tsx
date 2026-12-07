@@ -22,6 +22,7 @@ import { TagMenuItems } from '@/components/mod/tags/tag-menu-items';
 import { colorsForIdentity, tagIdsForIdentities } from '@/domain/mods/tags';
 import { identityForMod } from '@/domain/mods/identity';
 import type { WarmFileInfo } from '@/features/order/ui/rows/row-types';
+import { ModLoadSource } from './mod-load-source';
 import { ListSearchRowIndicator, ListSearchRowName, type RowSearchProps } from '../list-search';
 
 type InactiveModRowProps = RowSearchProps & {
@@ -101,6 +102,7 @@ export const InactiveModRow = memo(function InactiveModRow({
             onClick={(event) => onSelect(mod, event)}
           >
             <ListSearchRowName state={searchState}>{label}</ListSearchRowName>
+            <ModLoadSource mod={mod} />
           </button>
           <DiagnosticIcon items={diagnostics} />
           <ListSearchRowIndicator searchState={searchState} searchPosition={searchPosition} />

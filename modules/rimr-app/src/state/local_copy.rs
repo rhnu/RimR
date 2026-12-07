@@ -84,8 +84,9 @@ fn copy_mod(
     let source_root = open_directory(&workshop)?;
     let source_path = workshop.join(item.as_str());
     let source = open_child_directory(&source_root, &source_path)?;
-    let destination = local_root.join(item.as_str());
-    let display_destination = local.join(item.as_str());
+    let folder_name = item.numeric().to_string();
+    let destination = local_root.join(&folder_name);
+    let display_destination = local.join(&folder_name);
     if entry_exists(&destination)? {
         return Ok(copy_result(Status::TargetExists, &display_destination));
     }

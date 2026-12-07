@@ -1,9 +1,10 @@
 import { useTranslation } from 'react-i18next';
 import type { ModListEntryDto, ModMetadataDto, DisplayAliasDto } from '@/commands';
 import { ModTypeIcon } from '@/components/mod/mod-type-icon';
-import { labelForIdentity } from '@/domain/mods/identity';
+import { confirmedSource, labelForIdentity } from '@/domain/mods/identity';
 import type { Selection } from '@/features/order/types';
 import type { WarmFileInfo } from '@/features/order/ui/rows/row-types';
+import { ModLoadSource } from './mod-load-source';
 import { ListSearchRowName, type RowSearchProps } from '../list-search';
 
 type ActiveEntryContentProps = {
@@ -45,13 +46,14 @@ function ModEntryContent({
       <button
         type="button"
         className="h-full min-w-0 flex-1 truncate text-left text-sm font-medium"
-        onPointerDown={() => onWarmFileInfo(mod?.sourceKey, true)}
-        onFocus={() => onWarmFileInfo(mod?.sourceKey, true)}
+        onPointerDown={() => onWarmFileInfo(confirmedSource(mod)?.sourceKey, true)}
+        onFocus={() => onWarmFileInfo(confirmedSource(mod)?.sourceKey, true)}
         onClick={(event) => onSelect(entry, { kind: 'mod', identity: entry.identity }, event)}
       >
         <ListSearchRowName state={searchState}>
           {labelForIdentity(entry.identity, aliases, modByPackageId)}
         </ListSearchRowName>
+        <ModLoadSource mod={mod} />
       </button>
     </>
   );

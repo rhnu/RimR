@@ -4,7 +4,7 @@ import { entrySortableId } from '@/features/order/dnd-ids';
 import { useDragDropNode } from '@/features/order/hooks/use-drag-drop-node';
 import { TagColorBar } from '@/components/mod/tags/tag-color-bar';
 import { colorsForIdentity } from '@/domain/mods/tags';
-import { resolveInstalledMod } from '@/domain/mods/identity';
+import { confirmedSource, identityForMod, resolveInstalledMod } from '@/domain/mods/identity';
 import { ActiveEntryContent } from '@/features/order/ui/rows/active-entry-content';
 import { ActiveEntryMenu } from '@/features/order/ui/rows/active-entry-menu';
 import { DiagnosticIcon } from '@/features/order/ui/rows/diagnostic-icon';
@@ -44,7 +44,7 @@ export const ActiveEntryRow = memo(function ActiveEntryRow({
       trigger={
         <div
           ref={dragDrop.setNodeRef}
-          onPointerEnter={() => onWarmFileInfo(mod?.sourceKey)}
+          onPointerEnter={() => onWarmFileInfo(confirmedSource(mod)?.sourceKey)}
           onDoubleClick={() => onDoubleClick(entry)}
           data-order-drop-row={rowId}
           data-search-current={searchState === 'current' || undefined}
@@ -53,7 +53,13 @@ export const ActiveEntryRow = memo(function ActiveEntryRow({
           {...dragDrop.listeners}
         >
           {entry.kind === 'mod' && (
-            <TagColorBar colors={colorsForIdentity(modTags, tagDefs, entry.identity)} />
+            <TagColorBar
+              colors={colorsForIdentity(
+                modTags,
+                tagDefs,
+                mod ? identityForMod(mod) : entry.identity,
+              )}
+            />
           )}
           <DropRowContent
             rowId={rowId}

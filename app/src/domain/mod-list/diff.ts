@@ -1,5 +1,6 @@
 import type { ModListDto, ModMetadataDto } from '@/commands';
 import { flattenModListEntries } from '@/domain/mod-list/normalize';
+import { resolveLoadId } from '@/domain/mods/identity';
 import type { OrderDiff, OrderDiffItem, OrderStructureEvent } from '@/domain/mod-list/types';
 
 export type ApplyProjection = {
@@ -75,12 +76,20 @@ export function buildApplyProjection(
 ): ApplyProjection {
   const activeMods: string[] = [];
   const events: OrderStructureEvent[] = [];
+  const firstTokenByLoadId = new Map<string, string>();
   for (const packageId of flattenModListEntries(modList.entries)) {
-    if (catalogByPackageId.has(packageId)) {
-      activeMods.push(packageId);
-    } else {
+    const loadId = resolveLoadId(packageId, catalogByPackageId)?.loadId;
+    if (!loadId) {
       events.push({ kind: 'missingSkipped', packageId, label: packageId });
+      continue;
     }
+    const first = firstTokenByLoadId.get(loadId);
+    if (first) {
+      events.push({ kind: 'sameCopySkipped', packageId, first });
+      continue;
+    }
+    firstTokenByLoadId.set(loadId, packageId);
+    activeMods.push(packageId);
   }
   return { activeMods, events };
 }

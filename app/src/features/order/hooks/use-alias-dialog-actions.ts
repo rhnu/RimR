@@ -5,6 +5,7 @@ import {
   baseLabelForIdentity,
   findAlias,
   identityForMod,
+  logicalIdentity,
 } from '@/domain/mods/identity';
 import type { OrderDialog } from '@/features/order/types';
 
@@ -37,8 +38,9 @@ export function useEditActiveAlias(
   setDialog: (dialog: OrderDialog) => void,
 ) {
   return useCallback(
-    (identity: ModIdentityDto): void => {
-      const baseValue = baseLabelForIdentity(identity, modByPackageId);
+    (loadingIdentity: ModIdentityDto): void => {
+      const identity = logicalIdentity(loadingIdentity, modByPackageId);
+      const baseValue = baseLabelForIdentity(loadingIdentity, modByPackageId);
       const existingAlias = findAlias(aliases, identity);
       const initialValue = existingAlias?.displayAlias ?? baseValue;
       setDialog({

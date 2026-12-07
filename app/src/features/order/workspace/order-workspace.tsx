@@ -1,4 +1,4 @@
-import type { ComponentProps } from 'react';
+import { useRef, type ComponentProps } from 'react';
 import type { LibraryDto, ModListDto, ModTagBindingDto, TagDefDto } from '@/commands';
 import { useLaunchGame } from '@/queries/native';
 import { useOrderDialogStore } from '@/stores/order-dialog-store';
@@ -11,10 +11,12 @@ import { useOrderPreview } from '../hooks/use-order-preview';
 import { useOrderSelection } from '../hooks/use-order-selection';
 import { useOrderValidation } from '../hooks/use-order-validation';
 import { useWorkshopUnsubscribe } from '../hooks/use-workshop-unsubscribe';
+import { useWorkshopCopy } from '../hooks/use-workshop-copy';
 import type { OrderDialog } from '../types';
 import { OrderToolbar } from '../ui/order-toolbar';
 import { OrderWorkspaceView } from '../ui/order-workspace-view';
 import { WorkshopUnsubscribeDialog } from '../ui/workshop-unsubscribe-dialog';
+import { WorkshopCopyDialog } from '../ui/workshop-copy-dialog';
 import { OrderInspector } from './order-inspector';
 import { OrderWorkspaceDialog } from './order-workspace-dialog';
 import { OrderWorkspaceLists } from './order-workspace-lists';
@@ -48,15 +50,15 @@ export function OrderWorkspace({ data, library, draftState }: OrderWorkspaceProp
     draftState,
     settings,
   );
-  const diagnosticReport = useOrderDiagnosticReport(derived, validation.phase);
-  const workshopUnsubscribe = useWorkshopUnsubscribe(diagnosticReport.summaryTrigger);
+  const { diagnosticReport, workshopCopy, workshopUnsubscribe, hasOpenDialog } =
+    useWorkspaceReports(data, derived, validation.phase);
   const { commands, sync, edit, onApply } = useWorkspaceEditing(
     data,
     draftState,
     derived,
     selection,
     aliases,
-    diagnosticReport.dialog !== null || workshopUnsubscribe.dialogProps.scope !== null,
+    hasOpenDialog,
   );
   const { modByPackageId, modByCatalogKey } = derived;
   return (
@@ -84,6 +86,7 @@ export function OrderWorkspace({ data, library, draftState }: OrderWorkspaceProp
           settings={settings}
           diagnosticsForTarget={diagnosticReport.targets.forTarget}
           diagnosticActions={diagnosticReport.actions}
+          onCopyWorkshop={workshopCopy.open}
         />
       }
       lists={
@@ -100,6 +103,7 @@ export function OrderWorkspace({ data, library, draftState }: OrderWorkspaceProp
           onOpenDiagnosticScope={diagnosticReport.open}
           diagnosticActions={diagnosticReport.actions}
           onOpenWorkshopUnsubscribe={workshopUnsubscribe.open}
+          onOpenWorkshopCopy={workshopCopy.open}
         />
       }
       dialog={
@@ -110,10 +114,36 @@ export function OrderWorkspace({ data, library, draftState }: OrderWorkspaceProp
           />
           {diagnosticReport.dialog}
           <WorkshopUnsubscribeDialog {...workshopUnsubscribe.dialogProps} />
+          <WorkshopCopyDialog {...workshopCopy.dialogProps} />
         </>
       }
     />
   );
+}
+
+function useWorkspaceReports(
+  data: OrderWorkspaceData,
+  derived: ReturnType<typeof useWorkspaceOrder>['derived'],
+  phase: ReturnType<typeof useOrderValidation>['phase'],
+) {
+  const summaryTrigger = useRef<HTMLButtonElement>(null);
+  const workshopCopy = useWorkshopCopy(
+    data.appConfig.data?.paths.localModsDir,
+    () => data.scan.refetch({ throwOnError: true }),
+    summaryTrigger,
+  );
+  const diagnosticReport = useOrderDiagnosticReport(
+    derived,
+    phase,
+    summaryTrigger,
+    workshopCopy.open,
+  );
+  const workshopUnsubscribe = useWorkshopUnsubscribe(summaryTrigger);
+  const hasOpenDialog =
+    diagnosticReport.dialog !== null ||
+    workshopUnsubscribe.dialogProps.scope !== null ||
+    workshopCopy.dialogProps.target !== null;
+  return { diagnosticReport, workshopCopy, workshopUnsubscribe, hasOpenDialog };
 }
 
 function useWorkspaceOrder(

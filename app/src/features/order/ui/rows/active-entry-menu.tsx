@@ -4,6 +4,7 @@ import type { ModListEntryDto, ModMetadataDto } from '@/commands';
 import { ContextMenuItem, ContextMenuSeparator } from '@/components/ui/context-menu';
 import { OpenModActionsMenuItems } from '@/features/order/ui/open-mod-actions-menu-items';
 import { TagMenuItems } from '@/components/mod/tags/tag-menu-items';
+import { confirmedSource, identityForMod } from '@/domain/mods/identity';
 import { tagIdsForIdentities } from '@/domain/mods/tags';
 import type { ActiveEntryRowProps } from '@/features/order/ui/rows/row-types';
 
@@ -78,7 +79,8 @@ function ModEntryActions({
 }: ActiveEntryMenuProps) {
   const { t } = useTranslation();
   if (entry.kind !== 'mod') return null;
-  const targetIdentities = tagTargetIdentities.length > 0 ? tagTargetIdentities : [entry.identity];
+  const logical = mod ? identityForMod(mod) : entry.identity;
+  const targetIdentities = tagTargetIdentities.length > 0 ? tagTargetIdentities : [logical];
   return (
     <>
       <ContextMenuItem onSelect={() => onRemove(entry.id)} variant="destructive">
@@ -94,7 +96,7 @@ function ModEntryActions({
         {t('order.context.editAlias')}
       </ContextMenuItem>
       <TagMenuItems
-        identity={entry.identity}
+        identity={logical}
         tagDefs={tagDefs}
         boundTagIds={tagIdsForIdentities(modTags, targetIdentities)}
         onToggleTag={(tagId) => onToggleModTag(targetIdentities, tagId)}
@@ -105,7 +107,7 @@ function ModEntryActions({
         onReorderModTags={onReorderModTags}
       />
       <OpenModActionsMenuItems
-        mod={mod}
+        mod={confirmedSource(mod)}
         onOpenModFolder={onOpenModFolder}
         onOpenSteamWorkshopPage={onOpenSteamWorkshopPage}
         trailingSeparator={false}

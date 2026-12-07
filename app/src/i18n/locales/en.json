@@ -159,6 +159,16 @@
     "xmlMalformed": "Invalid About.xml",
     "packageIdMissing": "Missing package ID",
     "packageIdDuplicate": "Duplicate installations",
+    "packageIdLocalOverride": "RimWorld uses the local copy for the base loading ID",
+    "bothCopiesActive": "The list enables multiple copies of this mod. RimWorld may disable duplicates.",
+    "officialCopyConflict": "An official installation shares this package ID",
+    "workshopCopyConflict": "Multiple Workshop copies share this package ID",
+    "localCopyConflict": "Multiple local copies share this package ID",
+    "sources": {
+      "local": "Local",
+      "workshop": "Workshop",
+      "expansion": "Official"
+    },
     "duplicateCopies_one": "Found {{count}} installed copy",
     "duplicateCopies_other": "Found {{count}} installed copies",
     "sourceReadFailed": "Cannot read About.xml",
@@ -191,6 +201,11 @@
       "loadedCopy": "Loaded copy",
       "shadowedCopy": "Ignored copy",
       "shadowedCopies": "Ignored copies",
+      "loadIds": "Game loading IDs",
+      "uncertainLoadIds": "Loading IDs with an uncertain source",
+      "loadableCopy": "{{source}} copy ({{loadId}})",
+      "candidateCopy": "{{source}} candidate for {{loadId}} (game source uncertain)",
+      "installedCopy": "{{source}} copy",
       "cycle": "Cycle"
     }
   },
@@ -277,6 +292,10 @@
       "description": "",
       "packageId": "Package ID",
       "sourceKey": "Source key",
+      "loadId": "Game loading ID",
+      "workshopId": "Workshop ID",
+      "sourceUncertain": "Source uncertain",
+      "uncertainSource": "RimR displays this copy’s details. The game’s choice of copy can vary.",
       "displayAlias": "Display Alias",
       "saveAlias": "Save Alias",
       "groupEntries": "Group entries",
@@ -335,6 +354,24 @@
         "unconfirmed": "Unconfirmed"
       }
     },
+    "workshopCopy": {
+      "title": "Create Local Copy",
+      "description": "Copy this Workshop installation into the configured local Mods folder. RimWorld may use the local copy for the base loading ID the next time it loads mods.",
+      "source": "Copy from",
+      "destination": "Copy to",
+      "destinationStatus": {
+        "unconfigured": "Set the local Mods directory in Settings to create a copy.",
+        "pending": "Resolving the destination path…",
+        "error": "RimR could not resolve the local copy path."
+      },
+      "pending": "Copying files and refreshing the mod catalog…",
+      "scanFailed": "The local copy was created, but RimR could not refresh the mod catalog.",
+      "status": {
+        "copied": "Local copy created.",
+        "targetExists": "Skipped because the destination already exists.",
+        "localPackageExists": "Skipped because a local mod with this package ID already exists."
+      }
+    },
     "tag": {
       "namePlaceholder": "Tag name",
       "create": "Create",
@@ -381,6 +418,7 @@
       "groupSplit": "Split group {{groupName}}: {{packageIds}}",
       "separatorMoved": "Re-anchor separator {{title}}",
       "missingSkipped": "Skip missing mod {{label}} ({{packageId}})",
+      "sameCopySkipped": "Skip {{packageId}} because it resolves to the same copy as {{first}}",
       "noChange": "No load-order changes.",
       "hiddenLines": "{{count}} unchanged rows hidden"
     },
@@ -604,6 +642,8 @@
       "xmlMalformed": "Malformed XML",
       "packageIdMissing": "Missing package ID",
       "packageIdDuplicate": "Duplicate package ID",
+      "packageIdLocalOverride": "Local copy priority",
+      "bothCopiesActive": "Multiple copies enabled",
       "sourceReadFailed": "Source read failure",
       "dependencyMissing": "Missing dependency",
       "configModMissing": "Missing game configuration mod",

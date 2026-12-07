@@ -43,11 +43,7 @@ export function OrderPage() {
         return <ModListLoading />;
       }
       return (
-        <OrderWorkspace
-          data={{ scan, activeList }}
-          library={library.data}
-          draftState={{ ...draftState, draft }}
-        />
+        <OrderWorkspace data={data} library={library.data} draftState={{ ...draftState, draft }} />
       );
     }
   }

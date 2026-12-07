@@ -102,6 +102,7 @@ export type OrderDiffItem =
   | { kind: 'groupSplit'; groupName: string; packageIds: string[] }
   | { kind: 'separatorMoved'; title: string }
   | { kind: 'missingSkipped'; packageId: string; label: string }
+  | { kind: 'sameCopySkipped'; packageId: string; first: string }
   | { kind: 'noChange' };
 
 export type OrderDiff = {

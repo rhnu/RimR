@@ -1,6 +1,6 @@
 import type { DisplayAliasDto, ModMetadataDto } from '@/commands';
 import { catalogItemKey } from '@/domain/mods/catalog';
-import { displayName, resolveInstalledMod } from '@/domain/mods/identity';
+import { confirmedSource, displayName, resolveInstalledMod } from '@/domain/mods/identity';
 import type { OrderRowTarget } from '../types';
 import type { ActiveRenderRow } from './selectors';
 
@@ -58,16 +58,17 @@ function modsForTarget(
         )
       : [target.mod];
   }
-  if (target.kind === 'mod') return [resolveInstalledMod(target.identity, modByPackageId)];
+  if (target.kind === 'mod')
+    return [confirmedSource(resolveInstalledMod(target.identity, modByPackageId))];
   if (target.entry.kind !== 'mod') return [];
 
   const { entry } = target;
   if (entry.active === false || !selectedEntryIds.has(entry.id)) {
-    return [resolveInstalledMod(entry.identity, modByPackageId)];
+    return [confirmedSource(resolveInstalledMod(entry.identity, modByPackageId))];
   }
   return selection.activeRows.flatMap((row) =>
     row.kind === 'entry' && row.entry.kind === 'mod' && selectedEntryIds.has(row.entry.id)
-      ? [resolveInstalledMod(row.entry.identity, modByPackageId)]
+      ? [confirmedSource(resolveInstalledMod(row.entry.identity, modByPackageId))]
       : [],
   );
 }

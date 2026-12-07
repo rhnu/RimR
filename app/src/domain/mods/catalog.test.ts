@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { catalogItemKey, primaryModsByPackageId } from './catalog';
+import { catalogItemKey, modsByLoadId } from './catalog';
 import { mod } from '../mod-list/test-fixtures';
 
 describe('catalog installation identity', () => {
@@ -12,6 +12,6 @@ describe('catalog installation identity', () => {
     const broken = mod(' Foo.Mod ', 'Broken', { sourceKey: 'broken', valid: false });
     const primary = mod('foo.mod', 'Primary', { sourceKey: 'primary' });
     const duplicate = mod('FOO.MOD', 'Duplicate', { sourceKey: 'duplicate' });
-    expect(primaryModsByPackageId([broken, primary, duplicate]).get('foo.mod')).toBe(primary);
+    expect(modsByLoadId([broken, primary, duplicate]).get('foo.mod')).toBe(primary);
   });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ModMetadataDto } from '@/commands';
 import { baseModList, mod } from '@/domain/mod-list/test-fixtures';
-import { catalogItemKey, primaryModsByPackageId } from '@/domain/mods/catalog';
+import { catalogItemKey, modsByLoadId } from '@/domain/mods/catalog';
 import { inactiveSortableIdForMod } from '@/features/order/dnd-ids';
 import { dragOverlayForSource, pointerOverlayPosition } from './drag-overlay';
 import { resolveDragSource } from './drag-source';
@@ -73,7 +73,7 @@ function catalogDrag(
     source,
     overlay: dragOverlayForSource(source, {
       aliases: [],
-      modByPackageId: primaryModsByPackageId(ordered),
+      modByPackageId: modsByLoadId(ordered),
       tagDefs: [],
       modTags: [],
     }),

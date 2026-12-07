@@ -1,3 +1,4 @@
+import { resolveLoadId } from '@/domain/mods/identity';
 import { useTranslation } from 'react-i18next';
 import type { ModMetadataDto } from '@/commands';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -65,6 +66,7 @@ const STRUCTURAL_KINDS = new Set<OrderDiffItem['kind']>([
   'groupSplit',
   'separatorMoved',
   'missingSkipped',
+  'sameCopySkipped',
 ]);
 
 function isStructuralEvent(item: OrderDiffItem): boolean {
@@ -154,7 +156,7 @@ function UnifiedDiffRowView({
   modByPackageId: ModByPackageId;
   t: ReturnType<typeof useTranslation>['t'];
 }) {
-  const mod = modByPackageId.get(row.packageId);
+  const mod = resolveLoadId(row.packageId, modByPackageId);
   const name = displayModName({ packageId: row.packageId, name: mod?.name ?? null });
   const showId = name !== row.packageId;
   const title = showId ? formatPackageLabel(row.packageId, modByPackageId) : undefined;
@@ -256,6 +258,8 @@ function formatDiffItem(
         packageId: labelFor(item.packageId),
         label: item.label,
       });
+    case 'sameCopySkipped':
+      return t('order.diff.sameCopySkipped', { packageId: item.packageId, first: item.first });
     case 'noChange':
       return t('order.diff.noChange');
   }

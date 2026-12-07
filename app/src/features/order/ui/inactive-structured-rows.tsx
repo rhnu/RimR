@@ -19,11 +19,17 @@ import {
   InactiveEntryMenu,
 } from '@/features/order/ui/inactive-structured-menus';
 import type { InactiveRenderRow } from '@/features/order/model';
-import { labelForIdentity, resolveInstalledMod } from '@/domain/mods/identity';
+import {
+  confirmedSource,
+  identityForMod,
+  labelForIdentity,
+  resolveInstalledMod,
+} from '@/domain/mods/identity';
 import { TagColorBar } from '@/components/mod/tags/tag-color-bar';
 import { colorsForIdentity } from '@/domain/mods/tags';
 import type { Selection } from '@/features/order/types';
 import { cn } from '@/lib/utils';
+import { ModLoadSource } from './rows/mod-load-source';
 import { ListSearchRowIndicator, ListSearchRowName, type RowSearchProps } from './list-search';
 
 type TagRowProps = {
@@ -89,7 +95,7 @@ export function InactiveEntryRow({
       trigger={
         <div
           ref={setNodeRef}
-          onPointerEnter={() => onWarmFileInfo(mod?.sourceKey)}
+          onPointerEnter={() => onWarmFileInfo(confirmedSource(mod)?.sourceKey)}
           onDoubleClick={() => onDoubleClick(row.entry.id)}
           data-search-current={searchState === 'current' || undefined}
           className={inactiveRowClassName(isDragging, row.missing)}
@@ -97,19 +103,26 @@ export function InactiveEntryRow({
           {...listeners}
         >
           {row.entry.kind === 'mod' && (
-            <TagColorBar colors={colorsForIdentity(modTags, tagDefs, row.entry.identity)} />
+            <TagColorBar
+              colors={colorsForIdentity(
+                modTags,
+                tagDefs,
+                mod ? identityForMod(mod) : row.entry.identity,
+              )}
+            />
           )}
           <InactiveEntryIcon entry={row.entry} mod={mod} />
           <button
             type="button"
             className="h-full min-w-0 flex-1 truncate text-left text-sm font-medium"
-            onPointerDown={() => onWarmFileInfo(mod?.sourceKey, true)}
-            onFocus={() => onWarmFileInfo(mod?.sourceKey, true)}
+            onPointerDown={() => onWarmFileInfo(confirmedSource(mod)?.sourceKey, true)}
+            onFocus={() => onWarmFileInfo(confirmedSource(mod)?.sourceKey, true)}
             onClick={(event) => onSelect(row.entry, selectionForInactiveEntry(row.entry), event)}
           >
             <ListSearchRowName state={searchState}>
               {inactiveEntryLabel(row.entry, aliases, modByPackageId)}
             </ListSearchRowName>
+            <ModLoadSource mod={mod} />
             {row.missing ? (
               <span className="ml-2 text-xs text-destructive">{t('order.missing')}</span>
             ) : null}
@@ -160,14 +173,7 @@ export function InactiveChildRow({
   onAddActive,
   onDoubleClick,
   onEditAlias,
-  onOpenModFolder,
-  onOpenSteamWorkshopPage,
-  onToggleModTag,
-  onCreateTag,
-  onRenameTag,
-  onSetTagColor,
-  onDeleteTag,
-  onReorderModTags,
+  ...menuActions
 }: InactiveChildRowProps) {
   const { t } = useTranslation();
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: row.id });
@@ -179,25 +185,32 @@ export function InactiveChildRow({
       trigger={
         <div
           ref={setNodeRef}
-          onPointerEnter={() => onWarmFileInfo(mod?.sourceKey)}
+          onPointerEnter={() => onWarmFileInfo(confirmedSource(mod)?.sourceKey)}
           onDoubleClick={() => onDoubleClick(row.groupId, row.child.id)}
           data-search-current={searchState === 'current' || undefined}
           className={cn(inactiveRowClassName(isDragging, row.missing), 'h-6 pl-8')}
           {...attributes}
           {...listeners}
         >
-          <TagColorBar colors={colorsForIdentity(modTags, tagDefs, row.child.identity)} />
+          <TagColorBar
+            colors={colorsForIdentity(
+              modTags,
+              tagDefs,
+              mod ? identityForMod(mod) : row.child.identity,
+            )}
+          />
           <ModTypeIcon hasAssemblies={mod?.hasAssemblies ?? false} sourceKind={mod?.sourceKind} />
           <button
             type="button"
             className="h-full min-w-0 flex-1 truncate text-left text-sm"
-            onPointerDown={() => onWarmFileInfo(mod?.sourceKey, true)}
-            onFocus={() => onWarmFileInfo(mod?.sourceKey, true)}
+            onPointerDown={() => onWarmFileInfo(confirmedSource(mod)?.sourceKey, true)}
+            onFocus={() => onWarmFileInfo(confirmedSource(mod)?.sourceKey, true)}
             onClick={() => onSelect(row.child)}
           >
             <ListSearchRowName state={searchState}>
               {labelForIdentity(row.child.identity, aliases, modByPackageId)}
             </ListSearchRowName>
+            <ModLoadSource mod={mod} />
             {row.missing ? (
               <span className="ml-2 text-xs text-destructive">{t('order.missing')}</span>
             ) : null}
@@ -211,16 +224,9 @@ export function InactiveChildRow({
         mod={mod}
         onAddActive={onAddActive}
         onEditAlias={onEditAlias}
-        onOpenModFolder={onOpenModFolder}
-        onOpenSteamWorkshopPage={onOpenSteamWorkshopPage}
         tagDefs={tagDefs}
         modTags={modTags}
-        onToggleModTag={onToggleModTag}
-        onCreateTag={onCreateTag}
-        onRenameTag={onRenameTag}
-        onSetTagColor={onSetTagColor}
-        onDeleteTag={onDeleteTag}
-        onReorderModTags={onReorderModTags}
+        {...menuActions}
       />
     </OrderRowMenu>
   );

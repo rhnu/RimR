@@ -9,7 +9,7 @@ import {
   displayName,
   identityForMod,
   labelForIdentity,
-  normalizePackageId,
+  resolveInstalledMod,
 } from '@/domain/mods/identity';
 import { colorsForIdentity } from '@/domain/mods/tags';
 import type { DragSource } from './drag-source';
@@ -76,9 +76,9 @@ function installedModOverlay(
   count: number,
   labels: DragOverlayLabels,
 ): DragOverlayState {
-  const mod = labels.modByPackageId.get(normalizePackageId(identity.packageId));
+  const mod = resolveInstalledMod(identity, labels.modByPackageId);
   return modOverlay(
-    identity,
+    mod ? identityForMod(mod) : identity,
     labelForIdentity(identity, labels.aliases, labels.modByPackageId),
     count,
     mod?.hasAssemblies ?? false,

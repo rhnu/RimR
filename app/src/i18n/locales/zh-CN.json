@@ -159,6 +159,16 @@
     "xmlMalformed": "无法解析 About.xml",
     "packageIdMissing": "缺少 package ID",
     "packageIdDuplicate": "存在重复副本",
+    "packageIdLocalOverride": "RimWorld 按无后缀的加载 ID 使用本地副本",
+    "bothCopiesActive": "列表启用了此模组的多个副本。RimWorld 可能会停用重复项。",
+    "officialCopyConflict": "官方内容与其他副本共用此 package ID",
+    "workshopCopyConflict": "多个创意工坊副本共用此 package ID",
+    "localCopyConflict": "多个本地副本共用此 package ID",
+    "sources": {
+      "local": "本地",
+      "workshop": "创意工坊",
+      "expansion": "官方"
+    },
     "duplicateCopies_other": "发现 {{count}} 个安装副本",
     "sourceReadFailed": "无法读取 About.xml",
     "sourceIssue": "{{summary}}（{{source}}）",
@@ -190,6 +200,11 @@
       "loadedCopy": "加载的副本",
       "shadowedCopy": "被忽略的副本",
       "shadowedCopies": "被忽略的副本",
+      "loadIds": "游戏加载 ID",
+      "uncertainLoadIds": "来源不确定的加载 ID",
+      "loadableCopy": "{{source}}副本（{{loadId}}）",
+      "candidateCopy": "{{loadId}} 的{{source}}候选副本（游戏选择不确定）",
+      "installedCopy": "{{source}}副本",
       "cycle": "循环顺序"
     }
   },
@@ -276,6 +291,10 @@
       "description": "",
       "packageId": "Package ID",
       "sourceKey": "来源键",
+      "loadId": "游戏加载 ID",
+      "workshopId": "创意工坊 ID",
+      "sourceUncertain": "来源不确定",
+      "uncertainSource": "RimR 显示此副本的详情。游戏选中的副本可能不同。",
       "displayAlias": "显示别名",
       "saveAlias": "保存别名",
       "groupEntries": "分组条目",
@@ -334,6 +353,24 @@
         "unconfirmed": "未确认"
       }
     },
+    "workshopCopy": {
+      "title": "创建本地副本",
+      "description": "将此创意工坊副本复制到已配置的本地 Mods 目录。RimWorld 下次加载模组时，无后缀的加载 ID 可能会指向本地副本。",
+      "source": "复制来源",
+      "destination": "复制到",
+      "destinationStatus": {
+        "unconfigured": "请先在设置中配置本地模组目录。",
+        "pending": "正在解析目标路径…",
+        "error": "无法解析本地副本的目标路径。"
+      },
+      "pending": "正在复制文件并重扫模组目录…",
+      "scanFailed": "已创建本地副本，但无法刷新模组目录。",
+      "status": {
+        "copied": "已创建本地副本。",
+        "targetExists": "目标目录已存在，已跳过。",
+        "localPackageExists": "已存在相同 package ID 的本地模组，已跳过。"
+      }
+    },
     "tag": {
       "namePlaceholder": "标签名称",
       "create": "创建",
@@ -380,6 +417,7 @@
       "groupSplit": "拆分分组 {{groupName}}：{{packageIds}}",
       "separatorMoved": "重新锚定分隔符 {{title}}",
       "missingSkipped": "跳过缺失 Mod {{label}}（{{packageId}}）",
+      "sameCopySkipped": "跳过 {{packageId}}，它与 {{first}} 指向同一副本",
       "noChange": "没有加载顺序变化。",
       "hiddenLines": "已折叠 {{count}} 行未变更"
     },
@@ -594,6 +632,8 @@
       "xmlMalformed": "XML 格式错误",
       "packageIdMissing": "缺少 package ID",
       "packageIdDuplicate": "重复 package ID",
+      "packageIdLocalOverride": "本地副本优先",
+      "bothCopiesActive": "同时启用了多个副本",
       "sourceReadFailed": "来源读取失败",
       "dependencyMissing": "缺少依赖",
       "configModMissing": "游戏配置中的模组缺失",

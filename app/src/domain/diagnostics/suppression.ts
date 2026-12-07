@@ -40,6 +40,9 @@ export function deriveDiagnosticState(
       diagnostic.suppression?.sourceKeys ?? [],
       diagnostic.location?.sourceKey,
     );
+    for (const location of diagnostic.relatedLocations) {
+      if (location.sourceKey) keys.push(`source:${location.sourceKey}`);
+    }
     for (const key of new Set(keys)) {
       const indexes = indexesByTarget.get(key) ?? [];
       indexes.push(index);

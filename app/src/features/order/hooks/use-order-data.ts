@@ -13,5 +13,5 @@ export function useOrderData(): OrderData {
   const activeList = useLoadActiveList({ enabled: scan.isSuccess });
   const library = useLibrary({ enabled: activeList.isSuccess });
 
-  return { scan, activeList, library };
+  return { appConfig, scan, activeList, library };
 }

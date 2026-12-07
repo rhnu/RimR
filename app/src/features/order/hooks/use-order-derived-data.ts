@@ -1,6 +1,6 @@
 import type { OrderDerived } from '../workspace/workspace-types';
 import { activeModsKey, flattenModListEntries } from '@/domain/mod-list/normalize';
-import { primaryModsByPackageId } from '@/domain/mods/catalog';
+import { modsByCatalogKey, modsByLoadId } from '@/domain/mods/catalog';
 import { useMemo } from 'react';
 import type {
   DisplayAliasDto,
@@ -60,11 +60,8 @@ export function useOrderDerivedData({
   availableSortDirection,
 }: UseOrderDerivedDataParams): OrderDerived {
   const mods = useMemo(() => scan?.catalog.mods ?? [], [scan]);
-  const modByPackageId = useMemo(() => primaryModsByPackageId(mods), [mods]);
-  const modByCatalogKey = useMemo(
-    () => new Map(mods.map((mod) => [catalogItemKey(mod), mod])),
-    [mods],
-  );
+  const modByPackageId = useMemo(() => modsByLoadId(mods), [mods]);
+  const modByCatalogKey = useMemo(() => modsByCatalogKey(mods), [mods]);
   const aliases = library?.settings.aliases ?? EMPTY_ALIASES;
   const tagDefs = library?.settings.tagDefs ?? EMPTY_TAG_DEFS;
   const modTags = library?.settings.modTags ?? EMPTY_MOD_TAGS;

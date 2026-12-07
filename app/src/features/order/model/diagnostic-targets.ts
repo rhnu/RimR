@@ -42,12 +42,12 @@ export function createDiagnosticTargets(
   function installedIdentities(identities: ModIdentityDto[]) {
     return identities.map((identity) => ({
       ...identity,
-      sourceKey: resolveSourceKey(identity, modByPackageId) ?? identity.sourceKey,
+      sourceKey: resolveSourceKey(identity, modByPackageId),
     }));
   }
 
   function identitiesFor(target: OrderDiagnosticTarget): ModIdentityDto[] {
-    if (target.kind === 'catalog') return [identityForMod(target.mod)];
+    if (target.kind === 'catalog') return [diagnosticIdentity(target.mod)];
     if (target.kind === 'source') return [target.identity];
     return installedIdentities(
       target.kind === 'entry' ? entryDiagnosticTargets(target.entry) : [target.identity],
@@ -64,7 +64,7 @@ export function createDiagnosticTargets(
     if (target.kind === 'catalog' && selected.catalogKeys.has(catalogItemKey(target.mod))) {
       const identities = [...selected.catalogKeys].flatMap((key) => {
         const mod = selected.catalog.get(key);
-        return mod ? [identityForMod(mod)] : [];
+        return mod ? [diagnosticIdentity(mod)] : [];
       });
       return identities.length > 1 ? identities : [];
     }
@@ -118,4 +118,8 @@ export function createDiagnosticTargets(
       return { kind: 'mod', name, identities: [identity] };
     },
   };
+}
+
+function diagnosticIdentity(mod: ModMetadataDto): ModIdentityDto {
+  return { ...identityForMod(mod), packageId: mod.loadId ?? mod.packageId };
 }

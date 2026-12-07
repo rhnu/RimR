@@ -91,9 +91,18 @@ function ModIdentityMeta({
   mod: ModMetadataDto | null | undefined;
 }) {
   const { t } = useTranslation();
+  const packageId = mod?.packageId ?? identity.packageId;
+  const loadId = identity.packageId !== packageId ? identity.packageId : (mod?.loadId ?? packageId);
   return (
     <section className="space-y-1">
-      <Meta label={t('order.inspector.packageId')} value={identity.packageId} mono />
+      <Meta label={t('order.inspector.packageId')} value={packageId} mono />
+      {loadId !== packageId && <Meta label={t('order.inspector.loadId')} value={loadId} mono />}
+      {mod?.workshopFileId && (
+        <Meta label={t('order.inspector.workshopId')} value={mod.workshopFileId} mono />
+      )}
+      {mod?.candidateLoadId && (
+        <p className="text-xs text-muted-foreground">{t('order.inspector.uncertainSource')}</p>
+      )}
       <Meta label={t('modDetails.sections.authors')} value={mod?.authors.join(', ') || '-'} />
       <Meta label={t('modDetails.fields.modVersion')} value={mod?.modVersion ?? '-'} />
       <Meta

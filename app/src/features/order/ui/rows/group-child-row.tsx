@@ -1,7 +1,12 @@
 import { memo } from 'react';
 import { ModTypeIcon } from '@/components/mod/mod-type-icon';
 import { cn } from '@/lib/utils';
-import { labelForIdentity, resolveInstalledMod } from '@/domain/mods/identity';
+import {
+  confirmedSource,
+  identityForMod,
+  labelForIdentity,
+  resolveInstalledMod,
+} from '@/domain/mods/identity';
 import { childSortableId } from '@/features/order/dnd-ids';
 import { useDragDropNode } from '@/features/order/hooks/use-drag-drop-node';
 import { TagColorBar } from '@/components/mod/tags/tag-color-bar';
@@ -11,6 +16,7 @@ import { DropRowContent } from '@/features/order/ui/rows/drop-indicator';
 import { GroupChildMenu } from '@/features/order/ui/rows/group-child-menu';
 import type { GroupChildRowProps } from '@/features/order/ui/rows/row-types';
 import { OrderRowMenu } from '../order-row-menu';
+import { ModLoadSource } from './mod-load-source';
 import { ListSearchRowIndicator, ListSearchRowName } from '../list-search';
 
 export const GroupChildRow = memo(function GroupChildRow({
@@ -42,7 +48,7 @@ export const GroupChildRow = memo(function GroupChildRow({
       trigger={
         <div
           ref={dragDrop.setNodeRef}
-          onPointerEnter={() => onWarmFileInfo(mod?.sourceKey)}
+          onPointerEnter={() => onWarmFileInfo(confirmedSource(mod)?.sourceKey)}
           onDoubleClick={() => onDoubleClick(groupId, child.id)}
           data-order-drop-row={rowId}
           data-search-current={searchState === 'current' || undefined}
@@ -50,7 +56,9 @@ export const GroupChildRow = memo(function GroupChildRow({
           {...dragDrop.attributes}
           {...dragDrop.listeners}
         >
-          <TagColorBar colors={colorsForIdentity(modTags, tagDefs, child.identity)} />
+          <TagColorBar
+            colors={colorsForIdentity(modTags, tagDefs, mod ? identityForMod(mod) : child.identity)}
+          />
           <DropRowContent
             rowId={rowId}
             store={dropIndicatorStore}
@@ -62,13 +70,14 @@ export const GroupChildRow = memo(function GroupChildRow({
             <button
               type="button"
               className="h-full min-w-0 flex-1 truncate text-left text-sm"
-              onPointerDown={() => onWarmFileInfo(mod?.sourceKey, true)}
-              onFocus={() => onWarmFileInfo(mod?.sourceKey, true)}
+              onPointerDown={() => onWarmFileInfo(confirmedSource(mod)?.sourceKey, true)}
+              onFocus={() => onWarmFileInfo(confirmedSource(mod)?.sourceKey, true)}
               onClick={() => onSelect(child)}
             >
               <ListSearchRowName state={searchState}>
                 {labelForIdentity(child.identity, aliases, modByPackageId)}
               </ListSearchRowName>
+              <ModLoadSource mod={mod} />
             </button>
             <DiagnosticIcon items={diagnostics} />
             <ListSearchRowIndicator searchState={searchState} searchPosition={searchPosition} />

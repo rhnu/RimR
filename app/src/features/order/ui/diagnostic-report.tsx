@@ -7,9 +7,11 @@ import { Col, Row } from '@/components/ui/layout';
 import { presentDiagnostic } from '@/domain/diagnostics/messages';
 import type { DiagnosticItem } from '@/domain/diagnostics/suppression';
 import { normalizePackageId } from '@/domain/mods/identity';
+import { sourceCatalogItemKey } from '@/domain/mods/catalog';
 import { DiagnosticDetails } from '@/features/diagnostics/diagnostic-details';
 import { SeverityIcon } from '@/features/diagnostics/severity-icon';
 import { DiagnosticBatchControls, useDiagnosticBatch } from './diagnostic-report-batch';
+import { isWorkshopCopyTarget, type OpenWorkshopCopy } from '../model/workshop-copy';
 
 const severities = ['error', 'warning', 'info'] as const;
 
@@ -20,6 +22,11 @@ export type DiagnosticActions = {
   restore: (items: DiagnosticSuppressionDto[]) => Promise<boolean>;
 };
 
+export type DiagnosticSources = {
+  modByCatalogKey: ReadonlyMap<string, ModMetadataDto>;
+  onCopyWorkshop?: OpenWorkshopCopy;
+};
+
 /** Shares compact report rows and per-diagnostic actions across report views. */
 export function DiagnosticReport({
   diagnostics,
@@ -28,6 +35,7 @@ export function DiagnosticReport({
   subjectPackageId,
   allowSelection = false,
   showClean = false,
+  sources,
 }: {
   diagnostics: DiagnosticItem[];
   modByPackageId: Map<string, ModMetadataDto>;
@@ -35,6 +43,7 @@ export function DiagnosticReport({
   subjectPackageId?: string;
   allowSelection?: boolean;
   showClean?: boolean;
+  sources?: DiagnosticSources;
 }) {
   const { t } = useTranslation();
   const { reportRef, rememberAction } = useDiagnosticActionFocus(commands.pending);
@@ -44,7 +53,7 @@ export function DiagnosticReport({
     (isIgnored ? ignored : active).push(diagnostic);
   }
   const batch = useDiagnosticBatch(allowSelection ? active : [], commands);
-  const groupProps = { modByPackageId, subjectPackageId, commands, rememberAction };
+  const groupProps = { modByPackageId, subjectPackageId, commands, rememberAction, sources };
 
   return (
     <Col ref={reportRef} className="min-w-0" tabIndex={-1}>
@@ -88,6 +97,7 @@ function DiagnosticGroups({
   rememberAction,
   selection,
   suppressed = false,
+  sources,
 }: {
   items: DiagnosticDto[];
   modByPackageId: Map<string, ModMetadataDto>;
@@ -96,6 +106,7 @@ function DiagnosticGroups({
   rememberAction: (button: HTMLButtonElement) => void;
   selection?: Pick<ReturnType<typeof useDiagnosticBatch>, 'selected' | 'toggleSelected'>;
   suppressed?: boolean;
+  sources?: DiagnosticSources;
 }) {
   const { t } = useTranslation();
   function handleAction(descriptor: DiagnosticSuppressionDto, button: HTMLButtonElement) {
@@ -142,6 +153,7 @@ function DiagnosticGroups({
                     : undefined
                 }
                 onAction={handleAction}
+                sources={sources}
               />
             );
           })}
@@ -160,6 +172,7 @@ function DiagnosticRow({
   ready,
   select,
   onAction,
+  sources,
 }: {
   diagnostic: DiagnosticDto;
   modByPackageId: Map<string, ModMetadataDto>;
@@ -169,13 +182,23 @@ function DiagnosticRow({
   ready: boolean;
   select?: { checked: boolean; onToggle: () => void };
   onAction: (descriptor: DiagnosticSuppressionDto, button: HTMLButtonElement) => void;
+  sources?: DiagnosticSources;
 }) {
   const { t } = useTranslation();
   const messageId = useId();
-  const { summary, subject, details } = presentDiagnostic(diagnostic, t, modByPackageId);
+  const { summary, subject, details } = presentDiagnostic(
+    diagnostic,
+    t,
+    modByPackageId,
+    sources?.modByCatalogKey,
+  );
+  const copyWorkshopSource = sources?.onCopyWorkshop
+    ? (sourceKey: string, origin: HTMLElement | null) => {
+        const mod = sources.modByCatalogKey.get(sourceCatalogItemKey(sourceKey));
+        if (isWorkshopCopyTarget(mod)) sources.onCopyWorkshop?.(mod, origin);
+      }
+    : undefined;
   const rule = diagnostic.suppression;
-  const actionLabel = t(suppressed ? 'suppression.restoreOne' : 'suppression.ignoreOne');
-  const ActionIcon = suppressed ? RotateCcw : EyeOff;
   const showSubject =
     subject && normalizePackageId(subject.packageId) !== normalizePackageId(subjectPackageId ?? '');
 
@@ -201,27 +224,61 @@ function DiagnosticRow({
           ) : null}
           {summary}
         </p>
-        <DiagnosticDetails details={details} describedBy={messageId} />
+        <DiagnosticDetails
+          details={details}
+          describedBy={messageId}
+          onCopyWorkshopSource={copyWorkshopSource}
+        />
         {rule && !select ? (
-          <Button
-            type="button"
-            size="icon"
-            variant="ghost"
-            className="size-7 shrink-0 text-muted-foreground aria-disabled:opacity-50"
-            disabled={!ready}
-            aria-disabled={pending || undefined}
-            aria-label={actionLabel}
-            aria-describedby={messageId}
-            title={actionLabel}
-            data-diagnostic-key={rule.key}
-            data-ignored={suppressed || undefined}
-            onClick={(event) => onAction(rule, event.currentTarget)}
-          >
-            <ActionIcon aria-hidden="true" />
-          </Button>
+          <DiagnosticRuleAction
+            ruleKey={rule.key}
+            describedBy={messageId}
+            suppressed={suppressed}
+            ready={ready}
+            pending={pending}
+            onAction={(button) => onAction(rule, button)}
+          />
         ) : null}
       </li>
     </Row>
+  );
+}
+
+function DiagnosticRuleAction({
+  ruleKey,
+  describedBy,
+  suppressed,
+  pending,
+  ready,
+  onAction,
+}: {
+  ruleKey: string;
+  describedBy: string;
+  suppressed: boolean;
+  pending: boolean;
+  ready: boolean;
+  onAction: (button: HTMLButtonElement) => void;
+}) {
+  const { t } = useTranslation();
+  const actionLabel = t(suppressed ? 'suppression.restoreOne' : 'suppression.ignoreOne');
+  const ActionIcon = suppressed ? RotateCcw : EyeOff;
+  return (
+    <Button
+      type="button"
+      size="icon"
+      variant="ghost"
+      className="size-7 shrink-0 text-muted-foreground aria-disabled:opacity-50"
+      disabled={!ready}
+      aria-disabled={pending || undefined}
+      aria-label={actionLabel}
+      aria-describedby={describedBy}
+      title={actionLabel}
+      data-diagnostic-key={ruleKey}
+      data-ignored={suppressed || undefined}
+      onClick={(event) => onAction(event.currentTarget)}
+    >
+      <ActionIcon aria-hidden="true" />
+    </Button>
   );
 }
 

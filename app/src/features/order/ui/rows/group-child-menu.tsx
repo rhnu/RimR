@@ -4,6 +4,7 @@ import type { ModIdentityDto, ModMetadataDto } from '@/commands';
 import { ContextMenuItem, ContextMenuSeparator } from '@/components/ui/context-menu';
 import { OpenModActionsMenuItems } from '@/features/order/ui/open-mod-actions-menu-items';
 import { TagMenuItems } from '@/components/mod/tags/tag-menu-items';
+import { confirmedSource, identityForMod } from '@/domain/mods/identity';
 import { tagIdsForIdentities } from '@/domain/mods/tags';
 import type { GroupChildRowProps } from '@/features/order/ui/rows/row-types';
 
@@ -47,6 +48,7 @@ export function GroupChildMenu({
   onRemove,
 }: GroupChildMenuProps) {
   const { t } = useTranslation();
+  const logical = mod ? identityForMod(mod) : identity;
   return (
     <>
       <ContextMenuItem onSelect={() => onEditAlias(identity)}>
@@ -54,10 +56,10 @@ export function GroupChildMenu({
         {t('order.context.editAlias')}
       </ContextMenuItem>
       <TagMenuItems
-        identity={identity}
+        identity={logical}
         tagDefs={tagDefs}
-        boundTagIds={tagIdsForIdentities(modTags, [identity])}
-        onToggleTag={(tagId) => onToggleModTag([identity], tagId)}
+        boundTagIds={tagIdsForIdentities(modTags, [logical])}
+        onToggleTag={(tagId) => onToggleModTag([logical], tagId)}
         onCreateTag={onCreateTag}
         onRenameTag={onRenameTag}
         onSetTagColor={onSetTagColor}
@@ -65,7 +67,7 @@ export function GroupChildMenu({
         onReorderModTags={onReorderModTags}
       />
       <OpenModActionsMenuItems
-        mod={mod}
+        mod={confirmedSource(mod)}
         onOpenModFolder={onOpenModFolder}
         onOpenSteamWorkshopPage={onOpenSteamWorkshopPage}
         trailingSeparator={false}
