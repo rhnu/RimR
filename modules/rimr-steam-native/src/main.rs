@@ -10,9 +10,9 @@ fn main() -> Result<()> {
         .lock()
         .read_line(&mut request)
         .context("Could not read the Steam helper request")?;
-    let NativeRequest::Unsubscribe { ids } =
+    let request: NativeRequest =
         serde_json::from_str(&request).context("Invalid Steam helper request")?;
-    if ids.is_empty() {
+    if matches!(&request, NativeRequest::Unsubscribe { ids } if ids.is_empty()) {
         return Ok(());
     }
 
@@ -28,7 +28,20 @@ fn main() -> Result<()> {
             );
         },
     };
-    session.unsubscribe(ids, |event| write_event(&mut output, &event))
+    match request {
+        NativeRequest::SubscriptionOrder => {
+            let event = match session.subscription_order() {
+                Ok(ids) => NativeEvent::SubscriptionOrder { ids },
+                Err(error) => NativeEvent::Unavailable {
+                    detail: error.to_string(),
+                },
+            };
+            write_event(&mut output, &event)
+        },
+        NativeRequest::Unsubscribe { ids } => {
+            session.unsubscribe(ids, |event| write_event(&mut output, &event))
+        },
+    }
 }
 
 fn write_event(output: &mut impl Write, event: &NativeEvent) -> Result<()> {

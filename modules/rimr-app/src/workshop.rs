@@ -17,7 +17,34 @@ pub(crate) async fn unsubscribe(
     ids: Vec<u64>,
 ) -> AppResult<HashMap<u64, NativeOutcome>> {
     let mut batch = Batch::new(ids.iter().copied());
-    let mut request = serde_json::to_vec(&NativeRequest::Unsubscribe { ids })?;
+    let result = run_helper(game_dir, &NativeRequest::Unsubscribe { ids }, |event| {
+        batch.accept(event)
+    })
+    .await;
+    batch.finish(result.err())
+}
+
+/// Fetch the current account's ordered, locally enabled subscriptions.
+pub(crate) async fn subscription_order(game_dir: &Path) -> AppResult<Vec<u64>> {
+    let mut result = None;
+    run_helper(game_dir, &NativeRequest::SubscriptionOrder, |event| {
+        result = Some(match event {
+            NativeEvent::SubscriptionOrder { ids } => Ok(ids),
+            NativeEvent::Unavailable { detail } => Err(steam_error(detail)),
+            _ => return false,
+        });
+        true
+    })
+    .await?;
+    result.unwrap_or_else(|| Err(steam_error("Steam did not return a subscription order")))
+}
+
+async fn run_helper(
+    game_dir: &Path,
+    request: &NativeRequest,
+    mut accept: impl FnMut(NativeEvent) -> bool,
+) -> AppResult<()> {
+    let mut request = serde_json::to_vec(request)?;
     request.push(b'\n');
 
     // Keep the staged helper and its runtime alive until the process has exited.
@@ -43,7 +70,7 @@ pub(crate) async fn unsubscribe(
     };
 
     let failure = {
-        let mut exchange = pin!(exchange(&mut child, stdin, stdout, &request, &mut batch));
+        let mut exchange = pin!(exchange(&mut child, stdin, stdout, &request, &mut accept));
         let mut diagnostics = pin!(read_diagnostics(stderr));
         tokio::select! {
             failure = exchange.as_mut() => {
@@ -55,7 +82,7 @@ pub(crate) async fn unsubscribe(
             () = diagnostics.as_mut() => exchange.await,
         }
     };
-    batch.finish(failure)
+    failure.map_or(Ok(()), Err)
 }
 
 async fn exchange(
@@ -63,7 +90,7 @@ async fn exchange(
     mut stdin: ChildStdin,
     stdout: ChildStdout,
     request: &[u8],
-    batch: &mut Batch,
+    accept: &mut impl FnMut(NativeEvent) -> bool,
 ) -> Option<AppError> {
     let mut reader = BufReader::new(stdout);
     let mut line = Vec::new();
@@ -82,7 +109,7 @@ async fn exchange(
             drop(stdin);
             Ok(())
         };
-        tokio::try_join!(write_request, read_events(&mut reader, &mut line, batch))?;
+        tokio::try_join!(write_request, read_events(&mut reader, &mut line, accept))?;
         let status = timeout(EXIT_GRACE, child.wait())
             .await
             .map_err(|error| {
@@ -103,7 +130,7 @@ async fn exchange(
 
     kill_and_wait(child).await;
     // The pipe may still contain results flushed before the helper stopped.
-    match timeout(EXIT_GRACE, read_events(&mut reader, &mut line, batch)).await {
+    match timeout(EXIT_GRACE, read_events(&mut reader, &mut line, accept)).await {
         Ok(Ok(())) => {},
         Ok(Err(error)) => tracing::debug!(error = %error.report(), "Could not drain helper stdout"),
         Err(error) => tracing::debug!(?error, "Timed out while draining helper stdout"),
@@ -125,7 +152,7 @@ async fn kill_and_wait(child: &mut Child) {
 async fn read_events(
     reader: &mut BufReader<ChildStdout>,
     line: &mut Vec<u8>,
-    batch: &mut Batch,
+    accept: &mut impl FnMut(NativeEvent) -> bool,
 ) -> AppResult<()> {
     let mut deadline = Instant::now() + RESPONSE_IDLE;
     loop {
@@ -139,7 +166,7 @@ async fn read_events(
                 steam_error("Could not read the Steam Workshop helper result").with_source(error)
             })?;
         if let Some(event) = parse_event(line)
-            && batch.accept(event)
+            && accept(event)
         {
             deadline = Instant::now() + RESPONSE_IDLE;
         }
@@ -235,6 +262,7 @@ impl Batch {
             return false;
         }
         let (id, progress) = match event {
+            NativeEvent::SubscriptionOrder { .. } => return false,
             NativeEvent::Started { id } => (id, ItemProgress::Started),
             NativeEvent::Item { id, outcome } => (id, ItemProgress::Finished(outcome)),
             NativeEvent::Unavailable { detail } => {

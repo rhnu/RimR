@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum NativeRequest {
+    SubscriptionOrder,
     Unsubscribe { ids: Vec<u64> },
 }
 
@@ -11,6 +12,9 @@ pub enum NativeRequest {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum NativeEvent {
+    SubscriptionOrder {
+        ids: Vec<u64>,
+    },
     /// The helper is about to submit this ID. A missing outcome leaves it unconfirmed.
     Started {
         id: u64,

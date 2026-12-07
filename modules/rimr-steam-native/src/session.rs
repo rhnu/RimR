@@ -68,8 +68,8 @@ impl SteamSession {
         ids: impl IntoIterator<Item = u64>,
         mut emit: impl FnMut(NativeEvent) -> Result<(), E>,
     ) -> Result<(), E> {
-        let subscribed = match self.subscribed_ids() {
-            Ok(ids) => ids,
+        let subscribed: HashSet<_> = match self.subscribed_ids(true) {
+            Ok(ids) => ids.into_iter().collect(),
             Err(error) => {
                 return emit(NativeEvent::Unavailable {
                     detail: error.to_string(),
@@ -109,7 +109,19 @@ impl SteamSession {
         Ok(())
     }
 
-    fn subscribed_ids(&self) -> Result<HashSet<u64>, SteamSessionError> {
+    /// Returns installed Workshop subscriptions in the order used by the game.
+    ///
+    /// # Errors
+    /// Returns an error if Steam or the subscription list changes during the query.
+    pub fn subscription_order(&self) -> Result<Vec<u64>, SteamSessionError> {
+        let mut ids = self.subscribed_ids(false)?;
+        let ugc = self.client.ugc();
+        ids.retain(|id| ugc.item_install_info(PublishedFileId(*id)).is_some());
+        self.check_account()?;
+        Ok(ids)
+    }
+
+    fn subscribed_ids(&self, include_disabled: bool) -> Result<Vec<u64>, SteamSessionError> {
         self.check_account()?;
         // SAFETY: The live client keeps Steamworks initialized. This version matches the wrapper.
         let ugc = unsafe { sys::SteamAPI_SteamUGC_v021() };
@@ -120,18 +132,24 @@ impl SteamSession {
         // use Steam's actual written count so a concurrent decrease is harmless.
         // SAFETY: Steam returned a valid interface and the client is still live.
         let capacity =
-            unsafe { sys::SteamAPI_ISteamUGC_GetNumSubscribedItems(ugc, true) }.saturating_add(1);
+            unsafe { sys::SteamAPI_ISteamUGC_GetNumSubscribedItems(ugc, include_disabled) }
+                .saturating_add(1);
         let mut ids = vec![0; capacity as usize];
         // SAFETY: The interface is live and the buffer holds `capacity` writable values.
         let written = unsafe {
-            sys::SteamAPI_ISteamUGC_GetSubscribedItems(ugc, ids.as_mut_ptr(), capacity, true)
+            sys::SteamAPI_ISteamUGC_GetSubscribedItems(
+                ugc,
+                ids.as_mut_ptr(),
+                capacity,
+                include_disabled,
+            )
         } as usize;
         if written >= ids.len() {
             return Err(SteamSessionError::SubscriptionsChanged);
         }
         self.check_account()?;
         ids.truncate(written);
-        Ok(ids.into_iter().collect())
+        Ok(ids)
     }
 
     fn unsubscribe_item(&self, ugc: &UGC, id: u64) -> NativeOutcome {
