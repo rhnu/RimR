@@ -10,9 +10,11 @@ import { useOrderEditActions } from '../hooks/use-order-edit-actions';
 import { useOrderPreview } from '../hooks/use-order-preview';
 import { useOrderSelection } from '../hooks/use-order-selection';
 import { useOrderValidation } from '../hooks/use-order-validation';
+import { useWorkshopUnsubscribe } from '../hooks/use-workshop-unsubscribe';
 import type { OrderDialog } from '../types';
 import { OrderToolbar } from '../ui/order-toolbar';
 import { OrderWorkspaceView } from '../ui/order-workspace-view';
+import { WorkshopUnsubscribeDialog } from '../ui/workshop-unsubscribe-dialog';
 import { OrderInspector } from './order-inspector';
 import { OrderWorkspaceDialog } from './order-workspace-dialog';
 import { OrderWorkspaceLists } from './order-workspace-lists';
@@ -47,13 +49,14 @@ export function OrderWorkspace({ data, library, draftState }: OrderWorkspaceProp
     settings,
   );
   const diagnosticReport = useOrderDiagnosticReport(derived, validation.phase);
+  const workshopUnsubscribe = useWorkshopUnsubscribe(diagnosticReport.summaryTrigger);
   const { commands, sync, edit, onApply } = useWorkspaceEditing(
     data,
     draftState,
     derived,
     selection,
     aliases,
-    diagnosticReport.dialog !== null,
+    diagnosticReport.dialog !== null || workshopUnsubscribe.dialogProps.scope !== null,
   );
   const { modByPackageId, modByCatalogKey } = derived;
   return (
@@ -96,6 +99,7 @@ export function OrderWorkspace({ data, library, draftState }: OrderWorkspaceProp
           diagnostics={diagnosticReport.targets}
           onOpenDiagnosticScope={diagnosticReport.open}
           diagnosticActions={diagnosticReport.actions}
+          onOpenWorkshopUnsubscribe={workshopUnsubscribe.open}
         />
       }
       dialog={
@@ -105,6 +109,7 @@ export function OrderWorkspace({ data, library, draftState }: OrderWorkspaceProp
             onSubmit={edit.handleDialogSubmit}
           />
           {diagnosticReport.dialog}
+          <WorkshopUnsubscribeDialog {...workshopUnsubscribe.dialogProps} />
         </>
       }
     />
@@ -167,14 +172,14 @@ function useWorkspaceEditing(
   derived: ReturnType<typeof useWorkspaceOrder>['derived'],
   selection: ReturnType<typeof useWorkspaceOrder>['selection'],
   aliases: LibraryDto['settings']['aliases'],
-  hasDiagnosticReport: boolean,
+  hasWorkspaceDialog: boolean,
 ) {
   const { draft, applyDraft } = draftState;
   const hasOpenDialog = useOrderDialogStore((state) => state.dialog !== null);
   useAutoMissingModsPrompt({
     draft,
     mods: derived.mods,
-    hasOpenDialog: hasOpenDialog || hasDiagnosticReport,
+    hasOpenDialog: hasOpenDialog || hasWorkspaceDialog,
     setDialog,
   });
   const commands = useOrderCommands({ draft, acceptSaved: draftState.acceptSaved });

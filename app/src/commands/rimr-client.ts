@@ -44,8 +44,10 @@ import type {
   SetCurrentModListRequest,
   CatalogSnapshotDto,
   SteamWorkshopLogDto,
+  UnsubscribeWorkshopItemsRequest,
   ValidateActiveOrderRequest,
   ValidateOrderDto,
+  WorkshopUnsubscribeResultDto,
 } from './generated/types';
 
 type InvokeArgs = Record<string, unknown>;
@@ -114,6 +116,10 @@ type CommandContracts = {
   open_steam_workshop_page: {
     args: { request: OpenSteamWorkshopPageRequest };
     result: void;
+  };
+  unsubscribe_workshop_items: {
+    args: { request: UnsubscribeWorkshopItemsRequest };
+    result: WorkshopUnsubscribeResultDto;
   };
   launch_game: {
     args: undefined;
@@ -253,6 +259,8 @@ export const rimrClient = {
     invokeCommand('open_configured_directory', { request }),
   openSteamWorkshopPage: (request: OpenSteamWorkshopPageRequest) =>
     invokeCommand('open_steam_workshop_page', { request }),
+  unsubscribeWorkshopItems: (request: UnsubscribeWorkshopItemsRequest) =>
+    invokeCommand('unsubscribe_workshop_items', { request }),
   launchGame: () => invokeCommand('launch_game'),
   loadActiveList: () => invokeCommand('load_active_list'),
   validateActiveOrder: (request: ValidateActiveOrderRequest) =>

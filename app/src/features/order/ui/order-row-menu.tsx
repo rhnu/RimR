@@ -1,4 +1,4 @@
-import { EyeOff, ListChecks } from 'lucide-react';
+import { EyeOff, ListChecks, Unlink } from 'lucide-react';
 import { useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -14,6 +14,8 @@ import type {
   OrderDiagnosticTarget,
 } from '../model/diagnostic-targets';
 import type { DiagnosticActions } from './diagnostic-report';
+import type { WorkshopUnsubscribeScope } from '../model/workshop-unsubscribe';
+import type { OrderRowTarget } from '../types';
 
 export type RowDiagnosticNavigation = {
   scopeForTarget: (target: OrderDiagnosticTarget) => OrderDiagnosticScope | null;
@@ -22,23 +24,33 @@ export type RowDiagnosticNavigation = {
   actions: Pick<DiagnosticActions, 'pending' | 'ready' | 'suppress'>;
 };
 
-export function DiagnosticRowMenu({
+type RowWorkshopUnsubscribe = {
+  scopeForTarget: (target: OrderRowTarget) => WorkshopUnsubscribeScope | null;
+  open: (scope: WorkshopUnsubscribeScope, trigger: HTMLElement | null) => void;
+};
+
+export type OrderRowMenuActions = {
+  diagnostics: RowDiagnosticNavigation;
+  workshopUnsubscribe: RowWorkshopUnsubscribe;
+};
+
+export function OrderRowMenu({
   children,
   trigger,
   target,
-  navigation,
+  actions,
   onOpen,
 }: {
   children: ReactNode;
   trigger: ReactElement;
-  target: OrderDiagnosticTarget;
-  navigation: RowDiagnosticNavigation;
+  target: OrderRowTarget;
+  actions: OrderRowMenuActions;
   onOpen?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLSpanElement>(null);
   const focusOrigin = useRef<HTMLElement | null>(null);
-  const pendingScope = useRef<OrderDiagnosticScope | null>(null);
+  const pendingAction = useRef<(() => void) | null>(null);
 
   return (
     <ContextMenu
@@ -59,24 +71,55 @@ export function DiagnosticRowMenu({
       </ContextMenuTrigger>
       <ContextMenuContent
         onCloseAutoFocus={(event) => {
-          const scope = pendingScope.current;
-          if (!scope) return;
-          pendingScope.current = null;
-          // Radix closes the menu and releases its focus trap before the report takes focus.
+          const action = pendingAction.current;
+          if (!action) return;
+          pendingAction.current = null;
+          // Release the menu's focus trap before opening a dialog.
           event.preventDefault();
-          navigation.openScope(scope, focusOrigin.current);
+          action();
         }}
       >
         <DiagnosticMenuItems
           target={target}
-          navigation={navigation}
+          navigation={actions.diagnostics}
           onSelect={(scope) => {
-            pendingScope.current = scope;
+            pendingAction.current = () => actions.diagnostics.openScope(scope, focusOrigin.current);
           }}
         />
         {children}
+        <WorkshopUnsubscribeMenuItem
+          target={target}
+          action={actions.workshopUnsubscribe}
+          onSelect={(scope) => {
+            pendingAction.current = () =>
+              actions.workshopUnsubscribe.open(scope, focusOrigin.current);
+          }}
+        />
       </ContextMenuContent>
     </ContextMenu>
+  );
+}
+
+function WorkshopUnsubscribeMenuItem({
+  target,
+  action,
+  onSelect,
+}: {
+  target: OrderRowTarget;
+  action: RowWorkshopUnsubscribe;
+  onSelect: (scope: WorkshopUnsubscribeScope) => void;
+}) {
+  const { t } = useTranslation();
+  const scope = action.scopeForTarget(target);
+  if (!scope) return null;
+  return (
+    <>
+      <ContextMenuSeparator />
+      <ContextMenuItem variant="destructive" onSelect={() => onSelect(scope)}>
+        <Unlink aria-hidden="true" className="size-4" />
+        {t('order.unsubscribe.menu', { count: scope.targets.length })}
+      </ContextMenuItem>
+    </>
   );
 }
 

@@ -9,8 +9,9 @@ import {
   selectedInactiveModIdentities,
 } from '../model';
 import type { createDiagnosticTargets, OrderDiagnosticTarget } from '../model/diagnostic-targets';
+import { workshopUnsubscribeScope } from '../model/workshop-unsubscribe';
 import { ActiveModsPanel } from '../ui/active-mods-panel';
-import type { RowDiagnosticNavigation } from '../ui/diagnostic-row-menu';
+import type { OrderRowMenuActions, RowDiagnosticNavigation } from '../ui/order-row-menu';
 import { InactiveModsPanel } from '../ui/inactive-mods-panel';
 import { useOpenHandlers } from './workspace-hooks';
 import type {
@@ -43,6 +44,7 @@ type OrderListsProps = {
   diagnostics: ReturnType<typeof createDiagnosticTargets>;
   onOpenDiagnosticScope: RowDiagnosticNavigation['openScope'];
   diagnosticActions: RowDiagnosticNavigation['actions'];
+  onOpenWorkshopUnsubscribe: OrderRowMenuActions['workshopUnsubscribe']['open'];
 };
 
 export function OrderWorkspaceLists(props: OrderListsProps) {
@@ -70,30 +72,45 @@ function useListRows({
   diagnostics,
   onOpenDiagnosticScope,
   diagnosticActions,
+  onOpenWorkshopUnsubscribe,
 }: OrderListsProps) {
-  const { aliases, tagDefs, modTags } = settings;
+  const { aliases } = settings;
   const { selectedEntryIds, selectedInactiveCatalogKeys } = selection;
-  const { modByPackageId, modByCatalogKey } = derived;
+  const { activeRows, sortedInactiveMods, modByPackageId, modByCatalogKey } = derived;
   const open = useOpenHandlers();
   const tagCommands = useTagCommands();
-  const diagnosticNavigation = useMemo<RowDiagnosticNavigation>(
+  const rowMenu = useMemo<OrderRowMenuActions>(
     () => ({
-      scopeForTarget: (target: OrderDiagnosticTarget) => {
-        const scope = diagnostics.scopeForTarget(
-          target,
-          {
-            entryIds: selectedEntryIds,
-            catalogKeys: selectedInactiveCatalogKeys,
-            entries,
-            catalog: modByCatalogKey,
-          },
-          aliases,
-        );
-        return scope && diagnostics.forScope(scope).length > 0 ? scope : null;
+      diagnostics: {
+        scopeForTarget: (target: OrderDiagnosticTarget) => {
+          const scope = diagnostics.scopeForTarget(
+            target,
+            {
+              entryIds: selectedEntryIds,
+              catalogKeys: selectedInactiveCatalogKeys,
+              entries,
+              catalog: modByCatalogKey,
+            },
+            aliases,
+          );
+          return scope && diagnostics.forScope(scope).length > 0 ? scope : null;
+        },
+        openScope: onOpenDiagnosticScope,
+        ignoreShortcutsForScope: diagnostics.ignoreShortcutsForScope,
+        actions: diagnosticActions,
       },
-      openScope: onOpenDiagnosticScope,
-      ignoreShortcutsForScope: diagnostics.ignoreShortcutsForScope,
-      actions: diagnosticActions,
+      workshopUnsubscribe: {
+        scopeForTarget: (target) =>
+          workshopUnsubscribeScope(target, {
+            activeRows,
+            sortedInactiveMods,
+            selectedEntryIds,
+            selectedInactiveCatalogKeys,
+            modByPackageId,
+            aliases,
+          }),
+        open: onOpenWorkshopUnsubscribe,
+      },
     }),
     [
       diagnostics,
@@ -104,15 +121,17 @@ function useListRows({
       aliases,
       onOpenDiagnosticScope,
       diagnosticActions,
+      activeRows,
+      sortedInactiveMods,
+      modByPackageId,
+      onOpenWorkshopUnsubscribe,
     ],
   );
   return {
-    aliases,
-    tagDefs,
-    modTags,
+    ...settings,
     modByPackageId,
     diagnosticsForTarget: diagnostics.forTarget,
-    diagnosticNavigation,
+    rowMenu,
     onWarmFileInfo: preview.warmModPreview,
     onOpenModFolder: open.handleOpenModFolder,
     onOpenSteamWorkshopPage: open.handleOpenSteamWorkshopPage,

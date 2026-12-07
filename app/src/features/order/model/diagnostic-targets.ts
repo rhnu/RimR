@@ -8,6 +8,7 @@ import type {
 } from '@/commands';
 import { entryDiagnosticTargets, type DiagnosticState } from '@/domain/diagnostics/suppression';
 import { catalogItemKey } from '@/domain/mods/catalog';
+import type { OrderRowTarget } from '../types';
 import {
   displayName,
   identityForMod,
@@ -15,11 +16,7 @@ import {
   resolveSourceKey,
 } from '@/domain/mods/identity';
 
-export type OrderDiagnosticTarget =
-  | { kind: 'entry'; entry: ModListEntryDto }
-  | { kind: 'mod'; identity: ModIdentityDto }
-  | { kind: 'source'; identity: ModIdentityDto }
-  | { kind: 'catalog'; mod: ModMetadataDto };
+export type OrderDiagnosticTarget = OrderRowTarget | { kind: 'source'; identity: ModIdentityDto };
 
 export type OrderDiagnosticScope =
   | { kind: 'mod'; name: string; identities: [ModIdentityDto] }

@@ -18,7 +18,7 @@ import type { ActiveRenderRow } from '@/features/order/model';
 import type { DiagnosticItem } from '@/domain/diagnostics/suppression';
 import type { OrderDiagnosticTarget } from '../model/diagnostic-targets';
 import type { SearchMode } from '../model/list-search';
-import type { RowDiagnosticNavigation } from './diagnostic-row-menu';
+import type { OrderRowMenuActions } from './order-row-menu';
 import {
   ListSearchControls,
   ListSearchInput,
@@ -46,7 +46,7 @@ export type ActiveModsPanelProps = {
   modTags: ModTagBindingDto[];
   selectedEntryIds: Set<string>;
   diagnosticsForTarget: (target: OrderDiagnosticTarget) => DiagnosticItem[];
-  diagnosticNavigation: RowDiagnosticNavigation;
+  rowMenu: OrderRowMenuActions;
   modByPackageId: Map<string, ModMetadataDto>;
   dropIndicatorStore: DropIndicatorStore;
   onWarmFileInfo: (sourceKey: string | null | undefined, immediate?: boolean) => void;
@@ -169,7 +169,7 @@ function renderActiveRow(
       tagTargetIdentities={tagTargetsForEntry(row.entry, props.selectedTagIdentities)}
       modByPackageId={props.modByPackageId}
       diagnostics={props.diagnosticsForTarget({ kind: 'entry', entry: row.entry })}
-      diagnosticNavigation={props.diagnosticNavigation}
+      rowMenu={props.rowMenu}
       selected={row.entry.kind === 'mod' && props.selectedEntryIds.has(row.entry.id)}
       canCreateGroup={props.canCreateGroup}
       dropIndicatorStore={props.dropIndicatorStore}
@@ -205,7 +205,7 @@ function renderActiveRow(
       modTags={props.modTags}
       modByPackageId={props.modByPackageId}
       diagnostics={props.diagnosticsForTarget({ kind: 'mod', identity: row.child.identity })}
-      diagnosticNavigation={props.diagnosticNavigation}
+      rowMenu={props.rowMenu}
       dropIndicatorStore={props.dropIndicatorStore}
       onWarmFileInfo={props.onWarmFileInfo}
       onSelect={props.onSelectChild}

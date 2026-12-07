@@ -1,5 +1,5 @@
 import type { MouseEvent } from 'react';
-import { DiagnosticRowMenu, type RowDiagnosticNavigation } from './diagnostic-row-menu';
+import { OrderRowMenu, type OrderRowMenuActions } from './order-row-menu';
 import { useDraggable } from '@dnd-kit/core';
 import { useTranslation } from 'react-i18next';
 import { Layers } from 'lucide-react';
@@ -27,7 +27,7 @@ import { cn } from '@/lib/utils';
 import { ListSearchRowIndicator, ListSearchRowName, type RowSearchProps } from './list-search';
 
 type TagRowProps = {
-  diagnosticNavigation: RowDiagnosticNavigation;
+  rowMenu: OrderRowMenuActions;
   tagDefs: TagDefDto[];
   modTags: ModTagBindingDto[];
   tagTargetIdentities?: ModIdentityDto[];
@@ -61,7 +61,7 @@ type InactiveEntryRowProps = {
 
 export function InactiveEntryRow({
   row,
-  diagnosticNavigation,
+  rowMenu,
   aliases,
   tagDefs,
   modTags,
@@ -82,9 +82,9 @@ export function InactiveEntryRow({
   const mod =
     row.entry.kind === 'mod' ? resolveInstalledMod(row.entry.identity, modByPackageId) : undefined;
   return (
-    <DiagnosticRowMenu
+    <OrderRowMenu
       target={{ kind: 'entry', entry: row.entry }}
-      navigation={diagnosticNavigation}
+      actions={rowMenu}
       onOpen={() => onContextOpen(row.entry)}
       trigger={
         <div
@@ -128,7 +128,7 @@ export function InactiveEntryRow({
         modTags={modTags}
         tagTargetIdentities={tagTargetIdentities}
       />
-    </DiagnosticRowMenu>
+    </OrderRowMenu>
   );
 }
 
@@ -148,7 +148,7 @@ type InactiveChildRowProps = {
 
 export function InactiveChildRow({
   row,
-  diagnosticNavigation,
+  rowMenu,
   aliases,
   tagDefs,
   modTags,
@@ -173,9 +173,9 @@ export function InactiveChildRow({
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: row.id });
   const mod = resolveInstalledMod(row.child.identity, modByPackageId);
   return (
-    <DiagnosticRowMenu
+    <OrderRowMenu
       target={{ kind: 'mod', identity: row.child.identity }}
-      navigation={diagnosticNavigation}
+      actions={rowMenu}
       trigger={
         <div
           ref={setNodeRef}
@@ -222,7 +222,7 @@ export function InactiveChildRow({
         onDeleteTag={onDeleteTag}
         onReorderModTags={onReorderModTags}
       />
-    </DiagnosticRowMenu>
+    </OrderRowMenu>
   );
 }
 

@@ -24,7 +24,11 @@ export const queryClient = new QueryClient({
       if (query.getObserversCount() > 0 && !query.meta?.errorHandled) reportError(error);
     },
   }),
-  mutationCache: new MutationCache({ onError: reportError }),
+  mutationCache: new MutationCache({
+    onError: (error, _variables, _context, mutation) => {
+      if (!mutation.meta?.errorHandled) reportError(error);
+    },
+  }),
   defaultOptions: {
     queries: { retry: false, refetchOnWindowFocus: false },
     mutations: { retry: false },

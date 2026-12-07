@@ -10,7 +10,7 @@ import type {
   TagDefDto,
 } from '@/commands';
 import type { DiagnosticItem } from '@/domain/diagnostics/suppression';
-import type { RowDiagnosticNavigation } from '../diagnostic-row-menu';
+import type { OrderRowMenuActions } from '../order-row-menu';
 import type { RowSearchProps } from '../list-search';
 import type { Selection } from '@/features/order/types';
 import type {
@@ -30,7 +30,7 @@ export type ActiveEntryRowProps = ActiveRowFeedbackProps & {
   aliases: DisplayAliasDto[];
   modByPackageId: Map<string, ModMetadataDto>;
   diagnostics: DiagnosticItem[];
-  diagnosticNavigation: RowDiagnosticNavigation;
+  rowMenu: OrderRowMenuActions;
   tagDefs: TagDefDto[];
   modTags: ModTagBindingDto[];
   tagTargetIdentities: ModIdentityDto[];
@@ -69,7 +69,7 @@ export type GroupChildRowProps = ActiveRowFeedbackProps & {
   tagDefs: TagDefDto[];
   modTags: ModTagBindingDto[];
   diagnostics: DiagnosticItem[];
-  diagnosticNavigation: RowDiagnosticNavigation;
+  rowMenu: OrderRowMenuActions;
   onWarmFileInfo: WarmFileInfo;
   onSelect: (child: ModListGroupChildDto) => void;
   onDoubleClick: (groupId: string, childId: string) => void;

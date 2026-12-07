@@ -313,6 +313,28 @@
       "manageTag": "Manage",
       "reorderTags": "Reorder Tags…"
     },
+    "unsubscribe": {
+      "menu_one": "Unsubscribe from Workshop…",
+      "menu_other": "Unsubscribe from {{count}} Workshop Items…",
+      "title": "Unsubscribe from Steam Workshop",
+      "description_one": "Unsubscribe from the item below. Steam may remove its downloaded files.",
+      "description_other": "Unsubscribe from the {{count}} items below. Steam may remove their downloaded files.",
+      "workshopId": "Workshop ID {{id}}",
+      "skipped_one": "Skipped {{count}} item without an eligible Workshop source.",
+      "skipped_other": "Skipped {{count}} items without an eligible Workshop source.",
+      "confirm": "Unsubscribe",
+      "pending": "Waiting for Steam…",
+      "resultTitle": "Workshop Unsubscribe Results",
+      "resultDescription": "Steam may take time to update downloaded files.",
+      "errorDescription": "RimR could not get results for this request.",
+      "summary": "{{unsubscribed}} unsubscribed · {{notSubscribed}} not subscribed · {{failed}} failed · {{unconfirmed}} unconfirmed",
+      "status": {
+        "unsubscribed": "Unsubscribed",
+        "notSubscribed": "Not subscribed",
+        "failed": "Failed",
+        "unconfirmed": "Unconfirmed"
+      }
+    },
     "tag": {
       "namePlaceholder": "Tag name",
       "create": "Create",

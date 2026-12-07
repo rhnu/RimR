@@ -10,7 +10,7 @@ import { DiagnosticIcon } from '@/features/order/ui/rows/diagnostic-icon';
 import { DropRowContent } from '@/features/order/ui/rows/drop-indicator';
 import { GroupChildMenu } from '@/features/order/ui/rows/group-child-menu';
 import type { GroupChildRowProps } from '@/features/order/ui/rows/row-types';
-import { DiagnosticRowMenu } from '../diagnostic-row-menu';
+import { OrderRowMenu } from '../order-row-menu';
 import { ListSearchRowIndicator, ListSearchRowName } from '../list-search';
 
 export const GroupChildRow = memo(function GroupChildRow({
@@ -21,7 +21,7 @@ export const GroupChildRow = memo(function GroupChildRow({
   tagDefs,
   modTags,
   diagnostics,
-  diagnosticNavigation,
+  rowMenu,
   searchState,
   searchPosition,
   onWarmFileInfo,
@@ -36,9 +36,9 @@ export const GroupChildRow = memo(function GroupChildRow({
   const dragDrop = useDragDropNode(rowId);
   const mod = resolveInstalledMod(child.identity, modByPackageId);
   return (
-    <DiagnosticRowMenu
+    <OrderRowMenu
       target={{ kind: 'mod', identity: child.identity }}
-      navigation={diagnosticNavigation}
+      actions={rowMenu}
       trigger={
         <div
           ref={dragDrop.setNodeRef}
@@ -85,7 +85,7 @@ export const GroupChildRow = memo(function GroupChildRow({
         modTags={modTags}
         {...menuActions}
       />
-    </DiagnosticRowMenu>
+    </OrderRowMenu>
   );
 });
 

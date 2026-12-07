@@ -10,7 +10,7 @@ import { ActiveEntryMenu } from '@/features/order/ui/rows/active-entry-menu';
 import { DiagnosticIcon } from '@/features/order/ui/rows/diagnostic-icon';
 import { DropRowContent } from '@/features/order/ui/rows/drop-indicator';
 import type { ActiveEntryRowProps } from '@/features/order/ui/rows/row-types';
-import { DiagnosticRowMenu } from '../diagnostic-row-menu';
+import { OrderRowMenu } from '../order-row-menu';
 import { ListSearchRowIndicator } from '../list-search';
 
 export const ActiveEntryRow = memo(function ActiveEntryRow({
@@ -18,7 +18,7 @@ export const ActiveEntryRow = memo(function ActiveEntryRow({
   aliases,
   modByPackageId,
   diagnostics,
-  diagnosticNavigation,
+  rowMenu,
   tagDefs,
   modTags,
   selected,
@@ -37,9 +37,9 @@ export const ActiveEntryRow = memo(function ActiveEntryRow({
   const mod =
     entry.kind === 'mod' ? resolveInstalledMod(entry.identity, modByPackageId) : undefined;
   return (
-    <DiagnosticRowMenu
+    <OrderRowMenu
       target={{ kind: 'entry', entry }}
-      navigation={diagnosticNavigation}
+      actions={rowMenu}
       onOpen={() => onContextOpen(entry)}
       trigger={
         <div
@@ -84,7 +84,7 @@ export const ActiveEntryRow = memo(function ActiveEntryRow({
         modTags={modTags}
         {...menuAndContentProps}
       />
-    </DiagnosticRowMenu>
+    </OrderRowMenu>
   );
 });
 

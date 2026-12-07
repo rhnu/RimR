@@ -1,4 +1,4 @@
-import { DiagnosticRowMenu, type RowDiagnosticNavigation } from '../diagnostic-row-menu';
+import { OrderRowMenu, type OrderRowMenuActions } from '../order-row-menu';
 import { DiagnosticIcon } from './diagnostic-icon';
 import type { DiagnosticItem } from '@/domain/diagnostics/suppression';
 import { memo, type MouseEvent } from 'react';
@@ -26,7 +26,7 @@ import { ListSearchRowIndicator, ListSearchRowName, type RowSearchProps } from '
 
 type InactiveModRowProps = RowSearchProps & {
   diagnostics: DiagnosticItem[];
-  diagnosticNavigation: RowDiagnosticNavigation;
+  rowMenu: OrderRowMenuActions;
   mod: ModMetadataDto;
   label: string;
   tagDefs: TagDefDto[];
@@ -55,7 +55,7 @@ type InactiveModRowProps = RowSearchProps & {
 export const InactiveModRow = memo(function InactiveModRow({
   mod,
   diagnostics,
-  diagnosticNavigation,
+  rowMenu,
   label,
   tagDefs,
   modTags,
@@ -77,9 +77,9 @@ export const InactiveModRow = memo(function InactiveModRow({
     id: inactiveSortableIdForMod(mod),
   });
   return (
-    <DiagnosticRowMenu
+    <OrderRowMenu
       target={{ kind: 'catalog', mod }}
-      navigation={diagnosticNavigation}
+      actions={rowMenu}
       onOpen={() => onContextOpen(mod)}
       trigger={
         <div
@@ -118,7 +118,7 @@ export const InactiveModRow = memo(function InactiveModRow({
         onAdd={onAdd}
         onCreateGroup={onCreateGroup}
       />
-    </DiagnosticRowMenu>
+    </OrderRowMenu>
   );
 });
 

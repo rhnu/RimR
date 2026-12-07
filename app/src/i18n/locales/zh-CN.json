@@ -312,6 +312,28 @@
       "manageTag": "管理",
       "reorderTags": "调整标签顺序…"
     },
+    "unsubscribe": {
+      "menu_one": "退订创意工坊项目…",
+      "menu_other": "退订 {{count}} 个创意工坊项目…",
+      "title": "退订 Steam 创意工坊项目",
+      "description_one": "退订下方项目。Steam 可能会移除已下载的文件。",
+      "description_other": "退订下方 {{count}} 个项目。Steam 可能会移除已下载的文件。",
+      "workshopId": "工坊 ID {{id}}",
+      "skipped_one": "已跳过 {{count}} 个无可退订工坊来源的项目。",
+      "skipped_other": "已跳过 {{count}} 个无可退订工坊来源的项目。",
+      "confirm": "退订",
+      "pending": "正在等待 Steam…",
+      "resultTitle": "创意工坊退订结果",
+      "resultDescription": "Steam 更新已下载的文件可能需要一些时间。",
+      "errorDescription": "RimR 未能获取这次请求的结果。",
+      "summary": "退订成功 {{unsubscribed}} 项 · 原先未订阅 {{notSubscribed}} 项 · 失败 {{failed}} 项 · 未确认 {{unconfirmed}} 项",
+      "status": {
+        "unsubscribed": "退订成功",
+        "notSubscribed": "原先未订阅",
+        "failed": "失败",
+        "unconfirmed": "未确认"
+      }
+    },
     "tag": {
       "namePlaceholder": "标签名称",
       "create": "创建",

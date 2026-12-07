@@ -23,7 +23,7 @@ import { INACTIVE_DROP_ID } from '@/features/order/dnd-ids';
 import type { DiagnosticItem } from '@/domain/diagnostics/suppression';
 import type { OrderDiagnosticTarget } from '../model/diagnostic-targets';
 import type { SearchMode } from '../model/list-search';
-import type { RowDiagnosticNavigation } from './diagnostic-row-menu';
+import type { OrderRowMenuActions } from './order-row-menu';
 import { ListSearchControls, useListSearch, type RowSearchProps } from './list-search';
 
 type RowProps = {
@@ -33,7 +33,7 @@ type RowProps = {
   selectedCatalogKeys: Set<string>;
   canCreateGroup: boolean;
   diagnosticsForTarget: (target: OrderDiagnosticTarget) => DiagnosticItem[];
-  diagnosticNavigation: RowDiagnosticNavigation;
+  rowMenu: OrderRowMenuActions;
   modByPackageId: Map<string, ModMetadataDto>;
   onSelect: (mod: ModMetadataDto, event: MouseEvent<HTMLButtonElement>) => void;
   onSelectEntry: (
@@ -144,7 +144,7 @@ function CatalogInactivePanelRow({
   return (
     <InactiveModRow
       diagnostics={props.diagnosticsForTarget({ kind: 'catalog', mod: row.mod })}
-      diagnosticNavigation={props.diagnosticNavigation}
+      rowMenu={props.rowMenu}
       mod={row.mod}
       label={displayName(row.mod, props.aliases)}
       searchState={props.searchState}
@@ -184,7 +184,7 @@ function StructuredInactiveEntryPanelRow({
       row={row}
       searchState={props.searchState}
       searchPosition={props.searchPosition}
-      diagnosticNavigation={props.diagnosticNavigation}
+      rowMenu={props.rowMenu}
       aliases={props.aliases}
       tagDefs={props.tagDefs}
       modTags={props.modTags}
@@ -218,7 +218,7 @@ function StructuredInactiveChildPanelRow({
       row={row}
       searchState={props.searchState}
       searchPosition={props.searchPosition}
-      diagnosticNavigation={props.diagnosticNavigation}
+      rowMenu={props.rowMenu}
       aliases={props.aliases}
       tagDefs={props.tagDefs}
       modTags={props.modTags}

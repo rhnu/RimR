@@ -1,4 +1,4 @@
-import type { ModIdentityDto, ModListDto } from '@/commands';
+import type { ModIdentityDto, ModListDto, ModListEntryDto, ModMetadataDto } from '@/commands';
 import type { GameSyncResult, OrderDiff } from '@/domain/mod-list/types';
 
 export type Selection =
@@ -6,6 +6,11 @@ export type Selection =
   | { kind: 'group'; entryId: string }
   | { kind: 'separator'; entryId: string }
   | null;
+
+export type OrderRowTarget =
+  | { kind: 'entry'; entry: ModListEntryDto }
+  | { kind: 'mod'; identity: ModIdentityDto }
+  | { kind: 'catalog'; mod: ModMetadataDto };
 
 export type OrderDialog =
   | {

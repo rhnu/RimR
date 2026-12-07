@@ -36,6 +36,7 @@ export function useOrderDiagnosticReport(
     targets,
     actions,
     summaryProps,
+    summaryTrigger,
     open,
     dialog: report && (
       <ValidationReportDialog
