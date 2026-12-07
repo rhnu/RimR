@@ -12,12 +12,12 @@ pub use diagnostics::{
     Severity,
 };
 pub use domain::{
-    ActiveModList, Alias, CatalogInsertResult, Dependency, DuplicatePackageId, EntryId,
-    GameVersion, GroupChild, IdentityError, Library, LibrarySettings, ModCatalog, ModIdentity,
-    ModList, ModListEntry, ModListId, ModListIndex, ModListSummary, ModMetadata, ModTagBinding,
-    PackageId, Rules, TagDef, TagId, flatten_active_mods, identity_key, merge_library_settings,
-    merge_library_settings_aliases, mod_identity_from_catalog, mod_list_from_active_mods,
-    mod_list_from_official_content, regenerate_entry_ids,
+    ActiveModList, Alias, CatalogInsertResult, Dependency, DuplicatePackageId, DuplicateResolution,
+    EntryId, GameVersion, GroupChild, IdentityError, Library, LibrarySettings, ModCatalog,
+    ModIdentity, ModList, ModListEntry, ModListId, ModListIndex, ModListSummary, ModMetadata,
+    ModTagBinding, PackageId, Rules, TagDef, TagId, flatten_active_mods, identity_key,
+    merge_library_settings, merge_library_settings_aliases, mod_identity_from_catalog,
+    mod_list_from_active_mods, mod_list_from_official_content, regenerate_entry_ids,
 };
 pub use error::CoreError;
 pub use formats::{

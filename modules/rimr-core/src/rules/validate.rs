@@ -68,13 +68,13 @@ pub fn validate_order(
     let mut errors = checks::check_active_missing(catalog, list);
     errors.extend(checks::check_cycles(graph, list));
     errors.extend(checks::check_incompatibles(catalog, list, graph));
-    errors.extend(checks::check_duplicates(catalog));
 
     let mut report = ValidationReport {
         errors,
         warnings,
         infos: Vec::new(),
     };
+    checks::check_duplicates(catalog, list, &mut report);
     checks::check_game_versions(catalog, list, opts, &mut report);
     if let Some(version) = &opts.game_version {
         for diagnostic in report.errors.iter_mut().chain(&mut report.warnings) {

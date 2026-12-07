@@ -213,7 +213,10 @@ pub fn regenerate_entry_ids(entries: &mut [ModListEntry]) {
 
 /// Builds a [`ModIdentity`] by looking up the catalog for source info.
 pub fn mod_identity_from_catalog(package_id: &str, catalog: Option<&ModCatalog>) -> ModIdentity {
-    let metadata = catalog.and_then(|c| c.get(&crate::domain::PackageId::new(package_id)));
+    let metadata = catalog.and_then(|catalog| {
+        let load_id = catalog.resolve_config_load_id(&crate::domain::PackageId::new(package_id))?;
+        catalog.get(load_id)
+    });
     ModIdentity {
         package_id: package_id.to_string(),
         source_kind: metadata.map(|m| m.source_kind),

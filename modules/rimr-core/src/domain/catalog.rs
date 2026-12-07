@@ -1,189 +1,293 @@
-//! Catalog of installed mods indexed by `PackageId`.
+//! Resolves game load identifiers and keeps metadata for every scanned source.
 
-use std::sync::Arc;
+use std::{
+    collections::HashMap,
+    sync::{Arc, OnceLock},
+};
 
 use indexmap::IndexMap;
 
 use crate::{
     domain::{ModMetadata, PackageId},
-    ports::ModSourceKey,
+    ports::{ModSourceKey, SourceKind},
 };
 
-/// Result of inserting into a `ModCatalog`.
+const WORKSHOP_LOAD_SUFFIX: &str = "_steam";
+
+/// Result of inserting a physical source into a catalog.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CatalogInsertResult {
-    /// Inserted as a new entry.
     Inserted,
-    /// A mod with the same packageId already existed; the first entry is kept
-    /// and the packageId is recorded as a duplicate.
     Duplicate,
 }
 
-/// A packageId installed more than once, with every source it was found at.
-///
-/// `source_keys` is in discovery order, so the first element is always the
-/// copy the catalog treats as primary — the one the game will actually load.
-/// The rest are shadowed.
+/// Sources the game may select for an exact load identifier.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DuplicateResolution {
+    pub load_id: PackageId,
+    pub candidate_source_keys: Vec<ModSourceKey>,
+}
+
+impl DuplicateResolution {
+    pub fn effective_source_key(&self) -> Option<&ModSourceKey> {
+        match self.candidate_source_keys.as_slice() {
+            [key] => Some(key),
+            _ => None,
+        }
+    }
+}
+
+/// Every discovered source for an `About.xml` package ID with multiple copies.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DuplicatePackageId {
     pub package_id: PackageId,
     pub source_keys: Vec<ModSourceKey>,
+    pub resolutions: Vec<DuplicateResolution>,
 }
 
-impl DuplicatePackageId {
-    /// The copy that wins: the first one discovered.
-    pub fn effective_source_key(&self) -> &ModSourceKey { &self.source_keys[0] }
-
-    /// The copies that lose to [`Self::effective_source_key`].
-    pub fn shadowed_source_keys(&self) -> &[ModSourceKey] { &self.source_keys[1..] }
-}
-
-/// All installed mods indexed by `PackageId`.
+/// Physical mod metadata and the game's current resolution of load identifiers.
 ///
-/// Every discovered mod — including duplicates — is stored once behind an
-/// `Arc` and addressed through two indices, so a mod installed in both the
-/// Workshop and the local folder is not cloned per index:
-///
-/// - `primary` resolves a packageId to the first entry inserted for it, which
-///   is the one that participates in ordering and validation.
-/// - `by_source_key` resolves every entry, including the shadowed duplicates,
-///   so the UI can still inspect and act on the copy the user is looking at.
+/// `About.xml` package IDs remain unchanged. In `RimWorld` 1.7 a Workshop copy
+/// gets a separate load identifier when an official or local copy already
+/// has the unqualified identifier.
 #[derive(Debug, Clone, Default)]
 pub struct ModCatalog {
     entries: Vec<Arc<ModMetadata>>,
-    primary: IndexMap<CatalogStorageKey, usize>,
     by_source_key: IndexMap<ModSourceKey, usize>,
+    by_package: IndexMap<PackageId, Vec<usize>>,
+    workshop_order: Option<Vec<ModSourceKey>>,
+    // Build once after a batch of inserts. An insertion can change multiple
+    // resolutions when a newly scanned package uses the Workshop suffix.
+    resolved: OnceLock<ResolvedCatalog>,
+}
+
+#[derive(Debug, Clone, Default)]
+struct ResolvedCatalog {
+    by_load_id: IndexMap<PackageId, Vec<ModSourceKey>>,
+    load_ids_by_package: HashMap<PackageId, Vec<PackageId>>,
     duplicates: Vec<DuplicatePackageId>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-enum CatalogStorageKey {
-    Package(PackageId),
-    Source(Arc<str>),
-}
-
-impl CatalogStorageKey {
-    fn for_metadata(metadata: &ModMetadata) -> Self {
-        if metadata.package_id.is_sentinel() {
-            Self::Source(Arc::from(metadata.source_key.as_str()))
-        } else {
-            Self::Package(metadata.package_id.clone())
-        }
-    }
-
-    fn for_package(package_id: &PackageId) -> Self { Self::Package(package_id.clone()) }
 }
 
 impl ModCatalog {
     pub fn new() -> Self { Self::default() }
 
-    /// Inserts a mod. If the packageId already exists, the existing entry stays
-    /// primary, the packageId is recorded as a duplicate, and
-    /// `CatalogInsertResult::Duplicate` is returned. The new entry is still
-    /// stored and remains reachable via [`Self::get_by_source_key`].
-    ///
-    /// Sentinel package IDs (missing/invalid) are exempt from duplicate
-    /// tracking — each missing-packageId mod is an independent error, not a
-    /// duplicate of other missing-packageId mods.
+    /// Inserts metadata in discovery order within each source type.
     pub fn insert(&mut self, metadata: ModMetadata) -> CatalogInsertResult {
-        let storage_key = CatalogStorageKey::for_metadata(&metadata);
-        let source_key = metadata.source_key.clone();
-        let package_id = metadata.package_id.clone();
+        if self.by_source_key.contains_key(&metadata.source_key) {
+            return CatalogInsertResult::Duplicate;
+        }
 
+        self.resolved.take();
         let position = self.entries.len();
-        self.entries.push(Arc::new(metadata));
-        self.by_source_key.insert(source_key.clone(), position);
-
-        let Some(&primary) = self.primary.get(&storage_key) else {
-            self.primary.insert(storage_key, position);
-            return CatalogInsertResult::Inserted;
+        self.by_source_key
+            .insert(metadata.source_key.clone(), position);
+        let result = if metadata.package_id.is_sentinel() {
+            CatalogInsertResult::Inserted
+        } else {
+            let copies = self
+                .by_package
+                .entry(metadata.package_id.clone())
+                .or_default();
+            copies.push(position);
+            if copies.len() == 1 {
+                CatalogInsertResult::Inserted
+            } else {
+                CatalogInsertResult::Duplicate
+            }
         };
-        if !package_id.is_sentinel() {
-            self.record_duplicate(
-                package_id,
-                &self.entries[primary].source_key.clone(),
-                source_key,
-            );
-        }
-        CatalogInsertResult::Duplicate
+        self.entries.push(Arc::new(metadata));
+        result
     }
 
-    fn record_duplicate(
-        &mut self,
-        package_id: PackageId,
-        primary_source_key: &ModSourceKey,
-        source_key: ModSourceKey,
-    ) {
-        match self
-            .duplicates
-            .iter_mut()
-            .find(|duplicate| duplicate.package_id == package_id)
-        {
-            Some(duplicate) => {
-                if !duplicate.source_keys.contains(&source_key) {
-                    duplicate.source_keys.push(source_key);
-                }
-            },
-            None => self.duplicates.push(DuplicatePackageId {
-                package_id,
-                source_keys: vec![primary_source_key.clone(), source_key],
-            }),
-        }
+    /// Sets the ordered Workshop sources Steam reported for the current account.
+    /// An empty result means none of the scanned Workshop copies are subscribed.
+    pub fn set_workshop_order(&mut self, subscribed: Vec<ModSourceKey>) {
+        self.resolved.take();
+        self.workshop_order = Some(subscribed);
     }
 
-    /// Returns the primary entry for a packageId.
-    ///
-    /// Sentinel (missing packageId) mods are addressable only by source key.
+    /// Returns the selected physical copy when the load identifier resolves unambiguously.
     pub fn get(&self, id: &PackageId) -> Option<&ModMetadata> {
-        if id.is_sentinel() {
-            return None;
+        match self.candidate_source_keys(id) {
+            [source_key] => self.get_by_source_key(source_key),
+            _ => None,
         }
-        self.primary
-            .get(&CatalogStorageKey::for_package(id))
-            .map(|&position| self.entries[position].as_ref())
     }
 
-    /// Returns any entry — primary or shadowed duplicate — by source key.
     pub fn get_by_source_key(&self, source_key: &ModSourceKey) -> Option<&ModMetadata> {
         self.by_source_key
             .get(source_key)
             .map(|&position| self.entries[position].as_ref())
     }
 
-    pub fn contains(&self, id: &PackageId) -> bool {
-        !id.is_sentinel()
-            && self
-                .primary
-                .contains_key(&CatalogStorageKey::for_package(id))
+    pub fn candidate_source_keys(&self, load_id: &PackageId) -> &[ModSourceKey] {
+        self.resolved()
+            .by_load_id
+            .get(load_id)
+            .map_or(&[], Vec::as_slice)
     }
 
-    /// Number of primary entries: what the user sees as one mod each.
-    pub fn len(&self) -> usize { self.primary.len() }
+    pub fn contains(&self, load_id: &PackageId) -> bool {
+        self.resolved().by_load_id.contains_key(load_id)
+    }
 
-    pub fn is_empty(&self) -> bool { self.primary.is_empty() }
+    /// Resolves a configuration entry, including the game's one-suffix fallback.
+    /// An exact match takes priority, even when the physical copy is uncertain.
+    pub fn resolve_config_load_id(&self, id: &PackageId) -> Option<&PackageId> {
+        let load_ids = &self.resolved().by_load_id;
+        if let Some((load_id, _)) = load_ids.get_key_value(id) {
+            return Some(load_id);
+        }
+        let base = id.as_str().strip_suffix(WORKSHOP_LOAD_SUFFIX)?;
+        load_ids
+            .get_key_value(&PackageId::new(base))
+            .map(|(load_id, _)| load_id)
+    }
 
-    /// Iterates the primary entries in discovery order.
+    /// Effective game identifiers whose source can have this logical package ID.
+    pub fn load_ids_for_package(&self, package_id: &PackageId) -> &[PackageId] {
+        self.resolved()
+            .load_ids_by_package
+            .get(package_id)
+            .map_or(&[], Vec::as_slice)
+    }
+
+    pub fn len(&self) -> usize { self.resolved().by_load_id.len() }
+
+    pub fn is_empty(&self) -> bool { self.resolved().by_load_id.is_empty() }
+
+    /// One representative per load ID. Use [`Self::get`] to read rules from the
+    /// confirmed source only.
     pub fn iter(&self) -> impl Iterator<Item = (&PackageId, &ModMetadata)> {
-        self.primary
-            .values()
-            .map(|&position| self.entries[position].as_ref())
-            .map(|metadata| (&metadata.package_id, metadata))
+        self.resolved()
+            .by_load_id
+            .iter()
+            .filter_map(|(load_id, candidates)| {
+                Some((load_id, self.get_by_source_key(candidates.first()?)?))
+            })
+    }
+
+    pub fn iter_sources(&self) -> impl ExactSizeIterator<Item = &ModMetadata> {
+        self.entries.iter().map(Arc::as_ref)
     }
 
     pub fn package_ids(&self) -> impl Iterator<Item = &PackageId> {
-        self.iter().map(|(package_id, _)| package_id)
+        self.resolved().by_load_id.keys()
     }
 
-    /// Every packageId that was found at more than one source, with all of the
-    /// sources it was found at.
-    pub fn duplicate_variants(&self) -> &[DuplicatePackageId] { &self.duplicates }
+    pub fn duplicate_variants(&self) -> &[DuplicatePackageId] { &self.resolved().duplicates }
 
-    /// The duplicated packageIds alone.
     pub fn duplicates(&self) -> impl Iterator<Item = &PackageId> {
-        self.duplicates.iter().map(|entry| &entry.package_id)
+        self.duplicate_variants()
+            .iter()
+            .map(|entry| &entry.package_id)
     }
 
-    pub fn has_duplicates(&self) -> bool { !self.duplicates.is_empty() }
+    pub fn has_duplicates(&self) -> bool { !self.duplicate_variants().is_empty() }
+
+    fn resolved(&self) -> &ResolvedCatalog { self.resolved.get_or_init(|| self.resolve_load_ids()) }
+
+    fn resolve_load_ids(&self) -> ResolvedCatalog {
+        let mut by_load_id = IndexMap::<PackageId, Vec<ModSourceKey>>::new();
+        for kind in [SourceKind::Expansion, SourceKind::Local] {
+            for metadata in self
+                .entries
+                .iter()
+                .filter(|entry| entry.source_kind == kind)
+            {
+                if !metadata.package_id.is_sentinel() {
+                    by_load_id
+                        .entry(metadata.package_id.clone())
+                        .or_insert_with(|| vec![metadata.source_key.clone()]);
+                }
+            }
+        }
+
+        if let Some(order) = &self.workshop_order {
+            for metadata in order.iter().filter_map(|key| self.get_by_source_key(key)) {
+                add_workshop_source(&mut by_load_id, self, metadata, true);
+            }
+        } else {
+            for metadata in self.iter_sources() {
+                add_workshop_source(&mut by_load_id, self, metadata, false);
+            }
+            for candidates in by_load_id.values_mut() {
+                candidates.sort_unstable_by(|a, b| a.as_str().cmp(b.as_str()));
+            }
+        }
+
+        let mut load_ids_by_package = HashMap::<PackageId, Vec<PackageId>>::new();
+        for (load_id, source_keys) in &by_load_id {
+            for metadata in source_keys
+                .iter()
+                .filter_map(|key| self.get_by_source_key(key))
+            {
+                let load_ids = load_ids_by_package
+                    .entry(metadata.package_id.clone())
+                    .or_default();
+                if !load_ids.contains(load_id) {
+                    load_ids.push(load_id.clone());
+                }
+            }
+        }
+        let duplicates = self
+            .by_package
+            .iter()
+            .filter(|(_, positions)| positions.len() > 1)
+            .map(|(package_id, positions)| DuplicatePackageId {
+                package_id: package_id.clone(),
+                source_keys: positions
+                    .iter()
+                    .map(|&position| self.entries[position].source_key.clone())
+                    .collect(),
+                resolutions: load_ids_by_package
+                    .get(package_id)
+                    .into_iter()
+                    .flatten()
+                    .map(|load_id| DuplicateResolution {
+                        load_id: load_id.clone(),
+                        candidate_source_keys: by_load_id[load_id].clone(),
+                    })
+                    .collect(),
+            })
+            .collect();
+
+        ResolvedCatalog {
+            by_load_id,
+            load_ids_by_package,
+            duplicates,
+        }
+    }
+}
+
+fn add_workshop_source(
+    by_load_id: &mut IndexMap<PackageId, Vec<ModSourceKey>>,
+    catalog: &ModCatalog,
+    metadata: &ModMetadata,
+    order_known: bool,
+) {
+    if metadata.source_kind != SourceKind::Workshop || metadata.package_id.is_sentinel() {
+        return;
+    }
+
+    let has_non_workshop = |load_id: &PackageId| {
+        by_load_id
+            .get(load_id)
+            .and_then(|keys| keys.first())
+            .and_then(|key| catalog.get_by_source_key(key))
+            .is_some_and(|existing| existing.source_kind != SourceKind::Workshop)
+    };
+    let load_id = if has_non_workshop(&metadata.package_id) {
+        PackageId::new(&format!("{}{WORKSHOP_LOAD_SUFFIX}", metadata.package_id))
+    } else {
+        metadata.package_id.clone()
+    };
+    if !has_non_workshop(&load_id) {
+        let candidates = by_load_id.entry(load_id).or_default();
+        if candidates.is_empty() || !order_known {
+            candidates.push(metadata.source_key.clone());
+        }
+    }
 }
 
 #[cfg(test)]

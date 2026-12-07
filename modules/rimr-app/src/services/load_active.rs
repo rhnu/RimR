@@ -45,7 +45,7 @@ pub async fn load_active_list(
 
     if let Some(cat) = catalog {
         for (index, pkg) in config.active_mods.iter().enumerate() {
-            if !cat.contains(pkg) {
+            if cat.resolve_config_load_id(pkg).is_none() {
                 missing.push(pkg.clone());
                 diagnostics.push(
                     Diagnostic::new(

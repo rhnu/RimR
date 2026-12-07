@@ -48,7 +48,7 @@ pub(crate) fn check_game_versions(
         let location = opts
             .no_version_warning
             .as_ref()
-            .and_then(|list| list.location_for(package_id));
+            .and_then(|list| list.location_for(&metadata.package_id));
         let code = DiagnosticCode::GameVersionUnsupported;
         let (mismatch, diagnostics) = match location {
             Some(location) => (

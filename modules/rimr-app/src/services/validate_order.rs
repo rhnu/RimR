@@ -2,8 +2,10 @@
 //!
 //! Builds the catalog's load-order graph and returns validation diagnostics.
 
+use std::collections::HashMap;
+
 use crate::{
-    domain::{ActiveModList, ModCatalog},
+    domain::{ActiveModList, ModCatalog, PackageId},
     rules::{self, ValidateOpts, ValidationReport},
 };
 
@@ -12,6 +14,8 @@ use crate::{
 pub struct ValidateOrderResult {
     /// Structured diagnostics produced by validation.
     pub report: ValidationReport,
+    /// Draft identifiers that load a different identifier through the game's fallback.
+    pub(crate) draft_ids_by_load_id: HashMap<PackageId, PackageId>,
 }
 
 /// Validates the user-managed order against dependency rules.
@@ -28,15 +32,27 @@ pub fn validate_order(
         active_mods = list.len(),
         "validating mod order"
     );
+    let mut resolved = ActiveModList::empty();
+    let mut draft_ids_by_load_id = HashMap::new();
+    for id in list.iter() {
+        let load_id = catalog.resolve_config_load_id(id).unwrap_or(id);
+        if id != load_id {
+            draft_ids_by_load_id.insert(load_id.clone(), id.clone());
+        }
+        resolved.append(load_id.clone());
+    }
     let graph = rules::build_load_order_graph(catalog);
-    let report = rules::validate_order(catalog, list, &graph, opts);
+    let report = rules::validate_order(catalog, &resolved, &graph, opts);
     tracing::info!(
         warnings = report.warnings.len(),
         errors = report.errors.len(),
         infos = report.infos.len(),
         "mod order validation complete"
     );
-    ValidateOrderResult { report }
+    ValidateOrderResult {
+        report,
+        draft_ids_by_load_id,
+    }
 }
 
 #[cfg(test)]

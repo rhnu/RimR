@@ -30,11 +30,24 @@ pub(crate) fn check_incompatibles(
                 .with_param("packageId", pkg.as_str())
                 .with_param("incompatiblePackageId", incompatible.as_str())
                 .with_related_packages(vec![pkg.clone(), incompatible.clone()]);
-                diagnostics.push(match catalog.get(pkg) {
-                    Some(metadata) => diagnostic.with_location(DiagnosticLocation::about_xml(
-                        &metadata.source_key,
-                        "/ModMetaData/incompatibleWith",
-                    )),
+                let location = [(pkg, incompatible), (incompatible, pkg)]
+                    .into_iter()
+                    .find_map(|(source, target)| {
+                        let metadata = catalog.get(source)?;
+                        metadata
+                            .rules
+                            .incompatible_with
+                            .iter()
+                            .any(|id| catalog.load_ids_for_package(id).contains(target))
+                            .then(|| {
+                                DiagnosticLocation::about_xml(
+                                    &metadata.source_key,
+                                    "/ModMetaData/incompatibleWith",
+                                )
+                            })
+                    });
+                diagnostics.push(match location {
+                    Some(location) => diagnostic.with_location(location),
                     None => diagnostic,
                 });
             }

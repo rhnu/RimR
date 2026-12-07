@@ -145,9 +145,9 @@ fn version_matching_compares_major_and_minor_and_uses_primary_copy() {
             ..ValidateOpts::default()
         },
     );
-    assert!(report.warnings.is_empty());
-    assert_eq!(report.errors.len(), 1);
-    assert_eq!(report.errors[0].code, DiagnosticCode::PackageIdDuplicate);
+    assert!(report.errors.is_empty());
+    assert_eq!(report.warnings.len(), 1);
+    assert_eq!(report.warnings[0].code, DiagnosticCode::PackageIdDuplicate);
 }
 
 #[test]
@@ -341,22 +341,17 @@ fn incompatible_not_duplicated() {
 }
 
 #[test]
-fn duplicate_package_id_error() {
-    let cat = make_catalog(vec![
-        make_mod("dup", &[], &[], &[]),
-        make_mod("dup", &[], &[], &[]),
-    ]);
+fn duplicate_package_id_warning() {
+    let primary = make_mod("dup", &[], &[], &[]);
+    let mut shadowed = primary.clone();
+    shadowed.source_key = ModSourceKey::new("second-dup");
+    let cat = make_catalog(vec![primary, shadowed]);
     let g = build_load_order_graph(&cat);
     let list = ActiveModList::from_slice(&[PackageId::new("dup")]);
     let report = validate_order(&cat, &list, &g, &ValidateOpts::default());
-    assert!(
-        report
-            .errors
-            .iter()
-            .any(|d| d.code == DiagnosticCode::PackageIdDuplicate)
-    );
+    assert!(report.errors.is_empty());
     let diagnostic = report
-        .errors
+        .warnings
         .iter()
         .find(|d| d.code == DiagnosticCode::PackageIdDuplicate)
         .expect("duplicate diagnostic");
@@ -480,4 +475,84 @@ fn cycle_suppression_is_rotation_stable_and_direction_specific() {
     let original = identity(false, &["a", "b", "c"]);
     assert_eq!(original, identity(false, &["b", "c", "a"]));
     assert_ne!(original, identity(true, &["a", "b", "c"]));
+}
+
+#[test]
+fn workshop_load_id_uses_its_metadata_and_satisfies_logical_dependencies() {
+    let mut local = make_mod("a", &[], &[], &[]);
+    local.supported_versions = vec![GameVersion::parse("1.7")];
+    let mut workshop = make_mod("a", &["b"], &[], &[]);
+    workshop.source_key = ModSourceKey::new("12345");
+    workshop.source_kind = SourceKind::Workshop;
+    workshop.supported_versions = vec![GameVersion::parse("1.6")];
+    let dependent = make_mod_with_deps("b", vec![Dependency::from_id(PackageId::new("a"))]);
+    let catalog = make_catalog(vec![local, workshop, dependent]);
+    let graph = build_load_order_graph(&catalog);
+    let list = ActiveModList::from_slice(&[PackageId::new("a_steam"), PackageId::new("b")]);
+    let report = validate_order(
+        &catalog,
+        &list,
+        &graph,
+        &ValidateOpts {
+            game_version: Some(GameVersion::parse("1.7")),
+            ..ValidateOpts::default()
+        },
+    );
+
+    let warnings = report
+        .warnings
+        .iter()
+        .map(|warning| warning.code)
+        .collect::<Vec<_>>();
+    assert_eq!(
+        warnings,
+        [
+            DiagnosticCode::OrderViolationLoadAfter,
+            DiagnosticCode::GameVersionUnsupported
+        ]
+    );
+    assert_eq!(
+        report.warnings[1]
+            .location
+            .as_ref()
+            .unwrap()
+            .source_key
+            .as_ref()
+            .unwrap()
+            .as_str(),
+        "12345"
+    );
+}
+
+#[test]
+fn both_active_copies_use_their_own_order_rules_without_self_cycles() {
+    let local = make_mod("a", &["a", "b"], &[], &[]);
+    let mut workshop = make_mod("a", &["c"], &["a"], &[]);
+    workshop.source_key = ModSourceKey::new("12345");
+    workshop.source_kind = SourceKind::Workshop;
+    let catalog = make_catalog(vec![
+        local,
+        workshop,
+        make_mod("b", &[], &[], &[]),
+        make_mod("c", &[], &[], &[]),
+    ]);
+    let graph = build_load_order_graph(&catalog);
+    let list = ActiveModList::from_slice(&["a", "a_steam", "b", "c"].map(PackageId::new));
+    let report = validate_order(&catalog, &list, &graph, &ValidateOpts::default());
+
+    assert!(report.errors.is_empty());
+    let rule_locations = report
+        .warnings
+        .iter()
+        .filter(|warning| warning.code == DiagnosticCode::OrderViolationLoadAfter)
+        .filter_map(|warning| warning.location.as_ref()?.source_key.as_ref())
+        .map(ModSourceKey::as_str)
+        .collect::<Vec<_>>();
+    assert_eq!(rule_locations, ["a", "12345"]);
+    assert!(
+        report
+            .warnings
+            .iter()
+            .any(|warning| warning.code == DiagnosticCode::BothCopiesActive)
+    );
 }

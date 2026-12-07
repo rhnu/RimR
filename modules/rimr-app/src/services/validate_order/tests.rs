@@ -3,7 +3,8 @@ use std::sync::Arc;
 use super::*;
 use crate::{
     diagnostics::DiagnosticCode,
-    domain::{ModCatalog, ModMetadata, PackageId, Rules},
+    domain::{Dependency, GameVersion, ModCatalog, ModMetadata, PackageId, Rules},
+    dto::{self, DiagnosticCodeDto},
     ports::{ModSourceKey, SourceKind},
     rules::ValidateOpts,
 };
@@ -75,4 +76,40 @@ fn empty_catalog_clean() {
     let list = ActiveModList::empty();
     let result = validate_order(&cat, &list, &ValidateOpts::default());
     assert!(result.report.is_clean());
+}
+
+#[test]
+fn config_fallback_validates_the_loaded_copy_and_relates_draft_rows() {
+    let mut loaded = make_mod("a", &["b"]);
+    loaded.supported_versions = vec![GameVersion::parse("1.6")];
+    let mut dependent = make_mod("b", &[]);
+    dependent
+        .rules
+        .mod_dependencies
+        .push(Dependency::from_id(PackageId::new("a")));
+    let catalog = make_catalog(vec![loaded, dependent]);
+    let list = ActiveModList::from_slice(&["a_steam", "b", "a"].map(PackageId::new));
+    let result = validate_order(
+        &catalog,
+        &list,
+        &ValidateOpts {
+            game_version: Some(GameVersion::parse("1.7")),
+            ..ValidateOpts::default()
+        },
+    );
+
+    assert!(result.report.errors.is_empty());
+    let report = dto::validate_order(&result).report;
+    assert_eq!(report.warnings.len(), 2);
+    assert_eq!(
+        report.warnings[0].code,
+        DiagnosticCodeDto::OrderViolationLoadAfter
+    );
+    let version = &report.warnings[1];
+    assert_eq!(version.code, DiagnosticCodeDto::GameVersionUnsupported);
+    assert_eq!(version.related_packages, ["a", "a_steam"]);
+    assert_eq!(
+        version.suppression.as_ref().unwrap().related_packages,
+        ["a"]
+    );
 }

@@ -1,4 +1,4 @@
-use std::{path::Path, time::UNIX_EPOCH};
+use std::{collections::HashMap, path::Path, time::UNIX_EPOCH};
 
 use rimr_bindings::dto::{
     ActiveListLoadDto, CatalogSnapshotDto, DependencyDto, DiagnosticCodeDto, DiagnosticDto,
@@ -8,7 +8,7 @@ use rimr_bindings::dto::{
 };
 use rimr_core::{
     Dependency, Diagnostic, DiagnosticCode, DiagnosticSuppression, DuplicatePackageId, ModCatalog,
-    ModMetadata, ModsConfig, Rules, Severity, SourceKind, ValidationReport,
+    ModMetadata, ModsConfig, Rules, Severity, SourceKind,
 };
 use rimr_steam::workshop_file_id_from_mod_path;
 
@@ -23,10 +23,29 @@ pub fn catalog_snapshot(catalog: &ModCatalog, diagnostics: &[Diagnostic]) -> Cat
 }
 
 pub fn mod_catalog(catalog: &ModCatalog) -> ModCatalogDto {
+    let mut assignments = HashMap::new();
+    for id in catalog.package_ids() {
+        let candidates = catalog.candidate_source_keys(id);
+        for (index, source) in candidates.iter().enumerate() {
+            assignments.insert(
+                source,
+                (
+                    (index == 0).then_some(id),
+                    (candidates.len() > 1).then_some(id),
+                ),
+            );
+        }
+    }
     ModCatalogDto {
         mods: catalog
-            .iter()
-            .map(|(_, metadata)| mod_metadata(metadata))
+            .iter_sources()
+            .map(|metadata| {
+                let (load_id, candidate_load_id) = assignments
+                    .get(&metadata.source_key)
+                    .copied()
+                    .unwrap_or_default();
+                mod_metadata(metadata, load_id, candidate_load_id)
+            })
             .collect(),
         duplicate_package_ids: catalog
             .duplicates()
@@ -51,7 +70,11 @@ fn duplicate_package_id(duplicate: &DuplicatePackageId) -> DuplicatePackageIdDto
     }
 }
 
-pub fn mod_metadata(metadata: &ModMetadata) -> ModMetadataDto {
+fn mod_metadata(
+    metadata: &ModMetadata,
+    load_id: Option<&rimr_core::PackageId>,
+    candidate_load_id: Option<&rimr_core::PackageId>,
+) -> ModMetadataDto {
     let path = metadata.source_key.as_str().to_string();
     ModMetadataDto {
         source_key: path.clone(),
@@ -62,6 +85,8 @@ pub fn mod_metadata(metadata: &ModMetadata) -> ModMetadataDto {
             None
         },
         package_id: metadata.package_id.as_str().to_string(),
+        load_id: load_id.map(ToString::to_string),
+        candidate_load_id: candidate_load_id.map(ToString::to_string),
         modified_at_ms: modified_at_ms(&path),
         path,
         name: metadata.name.as_deref().map(str::to_string),
@@ -118,18 +143,32 @@ pub fn mods_config(config: &ModsConfig) -> ModsConfigDto {
 }
 
 pub fn validate_order(result: &ValidateOrderResult) -> ValidateOrderDto {
+    let report = &result.report;
+    let to_dto = |diagnostics: &[Diagnostic]| {
+        diagnostics
+            .iter()
+            .map(|item| {
+                let mut dto = diagnostic(item);
+                // Relate warnings to the draft rows without changing their suppression identity.
+                dto.related_packages.extend(
+                    item.related_packages
+                        .iter()
+                        .filter_map(|id| result.draft_ids_by_load_id.get(id))
+                        .filter(|id| !item.related_packages.contains(id))
+                        .map(ToString::to_string),
+                );
+                dto
+            })
+            .collect()
+    };
     ValidateOrderDto {
-        report: validation_report(&result.report),
-    }
-}
-
-pub fn validation_report(report: &ValidationReport) -> ValidationReportDto {
-    ValidationReportDto {
-        errors: report.errors.iter().map(diagnostic).collect(),
-        warnings: report.warnings.iter().map(diagnostic).collect(),
-        infos: report.infos.iter().map(diagnostic).collect(),
-        is_clean: report.is_clean(),
-        has_errors: report.has_errors(),
+        report: ValidationReportDto {
+            errors: to_dto(&report.errors),
+            warnings: to_dto(&report.warnings),
+            infos: to_dto(&report.infos),
+            is_clean: report.is_clean(),
+            has_errors: report.has_errors(),
+        },
     }
 }
 
@@ -245,6 +284,8 @@ fn diagnostic_code(code: DiagnosticCode) -> DiagnosticCodeDto {
         DiagnosticCode::XmlMalformed => DiagnosticCodeDto::XmlMalformed,
         DiagnosticCode::PackageIdMissing => DiagnosticCodeDto::PackageIdMissing,
         DiagnosticCode::PackageIdDuplicate => DiagnosticCodeDto::PackageIdDuplicate,
+        DiagnosticCode::PackageIdLocalOverride => DiagnosticCodeDto::PackageIdLocalOverride,
+        DiagnosticCode::BothCopiesActive => DiagnosticCodeDto::BothCopiesActive,
         DiagnosticCode::SourceReadFailed => DiagnosticCodeDto::SourceReadFailed,
         DiagnosticCode::DependencyMissing => DiagnosticCodeDto::DependencyMissing,
         DiagnosticCode::ConfigModMissing => DiagnosticCodeDto::ConfigModMissing,
@@ -264,6 +305,8 @@ fn diagnostic_code_to_core(code: DiagnosticCodeDto) -> DiagnosticCode {
         DiagnosticCodeDto::XmlMalformed => DiagnosticCode::XmlMalformed,
         DiagnosticCodeDto::PackageIdMissing => DiagnosticCode::PackageIdMissing,
         DiagnosticCodeDto::PackageIdDuplicate => DiagnosticCode::PackageIdDuplicate,
+        DiagnosticCodeDto::PackageIdLocalOverride => DiagnosticCode::PackageIdLocalOverride,
+        DiagnosticCodeDto::BothCopiesActive => DiagnosticCode::BothCopiesActive,
         DiagnosticCodeDto::SourceReadFailed => DiagnosticCode::SourceReadFailed,
         DiagnosticCodeDto::DependencyMissing => DiagnosticCode::DependencyMissing,
         DiagnosticCodeDto::ConfigModMissing => DiagnosticCode::ConfigModMissing,

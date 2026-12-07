@@ -17,6 +17,10 @@ pub enum DiagnosticCode {
     PackageIdMissing,
     /// Two or more mods share the same `packageId`.
     PackageIdDuplicate,
+    /// A local mod and a Workshop mod expose distinct load IDs for the same package.
+    PackageIdLocalOverride,
+    /// More than one copy of a logical package is active.
+    BothCopiesActive,
     /// An installed mod was discovered but its metadata file could not be read.
     SourceReadFailed,
     /// A hard runtime dependency is not installed.
@@ -46,6 +50,8 @@ impl DiagnosticCode {
             Self::XmlMalformed => "xmlMalformed",
             Self::PackageIdMissing => "packageIdMissing",
             Self::PackageIdDuplicate => "packageIdDuplicate",
+            Self::PackageIdLocalOverride => "packageIdLocalOverride",
+            Self::BothCopiesActive => "bothCopiesActive",
             Self::SourceReadFailed => "sourceReadFailed",
             Self::DependencyMissing => "dependencyMissing",
             Self::ConfigModMissing => "configModMissing",

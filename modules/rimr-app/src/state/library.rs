@@ -453,9 +453,13 @@ struct ApplyProjection {
 fn apply_projection(active_mods: &[String], catalog: &ModCatalog) -> ApplyProjection {
     let mut writeable = Vec::new();
     let mut skipped = Vec::new();
+    let mut seen = std::collections::HashSet::new();
     for package_id in active_mods {
-        if catalog.contains(&PackageId::new(package_id)) {
-            writeable.push(package_id.clone());
+        if let Some(load_id) = catalog.resolve_config_load_id(&PackageId::new(package_id)) {
+            // An obsolete Workshop suffix and a plain ID can now select the same copy.
+            if seen.insert(load_id) {
+                writeable.push(package_id.clone());
+            }
         } else {
             skipped.push(package_id.clone());
         }

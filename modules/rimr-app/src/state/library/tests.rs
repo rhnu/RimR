@@ -52,6 +52,43 @@ fn config_xml(version: &str, dlc: &str) -> String {
     )
 }
 
+#[test]
+fn imported_workshop_load_id_survives_list_creation_and_apply_projection() {
+    let mut catalog = ModCatalog::new();
+    for (source_key, kind) in [
+        ("Mods/example", SourceKind::Local),
+        ("workshop/42", SourceKind::Workshop),
+    ] {
+        let mut metadata = ModMetadata::invalid(ModSourceKey::new(source_key), kind);
+        metadata.package_id = PackageId::new("author.example");
+        metadata.valid = true;
+        catalog.insert(metadata);
+    }
+    let imported = vec![
+        String::from("author.example_steam"),
+        String::from("author.example"),
+    ];
+    let list = mod_list_from_active_mods(ModListId::new(), "Imported", &imported, Some(&catalog));
+    let projection = apply_projection(&flatten_active_mods(&list.entries), &catalog);
+    assert_eq!(projection.active_mods, imported);
+    assert_eq!(projection.skipped_missing_packages, Vec::<String>::new());
+}
+
+#[test]
+fn obsolete_workshop_suffix_writes_the_surviving_copy_once() {
+    let mut catalog = ModCatalog::new();
+    let mut metadata = ModMetadata::invalid(ModSourceKey::new("workshop/42"), SourceKind::Workshop);
+    metadata.package_id = PackageId::new("author.example");
+    metadata.valid = true;
+    catalog.insert(metadata);
+    let projection = apply_projection(
+        &["author.example_steam".into(), "author.example".into()],
+        &catalog,
+    );
+    assert_eq!(projection.active_mods, ["author.example_steam"]);
+    assert_eq!(projection.skipped_missing_packages, Vec::<String>::new());
+}
+
 fn request() -> ApplyModListRequest {
     // This is an unsaved draft. Apply must not require or create a stored list.
     let list = mod_list_from_active_mods(

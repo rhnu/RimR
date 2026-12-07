@@ -9,6 +9,11 @@ pub use crate::error::SourceError;
 pub trait ModSource: Sync {
     async fn discover_mods(&self) -> Result<Vec<ModSourceEntry>, SourceError>;
 
+    /// Returns the discovered Workshop sources in Steam subscription order, if available.
+    async fn workshop_order(&self, _source_keys: &[ModSourceKey]) -> Option<Vec<ModSourceKey>> {
+        None
+    }
+
     async fn read_about_xml(&self, key: &ModSourceKey) -> Result<Option<SourceFile>, SourceError>;
 
     async fn read_mods_config(&self) -> Result<Option<SourceFile>, SourceError>;

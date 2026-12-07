@@ -33,7 +33,7 @@ export type ModCatalogDto = { mods: Array<ModMetadataDto>, duplicatePackageIds: 
 
 export type DuplicatePackageIdDto = { packageId: string, sourceKeys: Array<string>, };
 
-export type ModMetadataDto = { sourceKey: string, sourceKind: SourceKindDto, workshopFileId: string | null, packageId: string, path: string, modifiedAtMs: number, name: string | null, authors: Array<string>, supportedVersions: Array<string>, description: string | null, modVersion: string | null, url: string | null, modIconPath: string | null, steamAppId: number | null, hasAssemblies: boolean, rules: RulesDto, valid: boolean, dataMalformed: boolean, };
+export type ModMetadataDto = { sourceKey: string, sourceKind: SourceKindDto, workshopFileId: string | null, packageId: string, loadId: string | null, candidateLoadId: string | null, path: string, modifiedAtMs: number, name: string | null, authors: Array<string>, supportedVersions: Array<string>, description: string | null, modVersion: string | null, url: string | null, modIconPath: string | null, steamAppId: number | null, hasAssemblies: boolean, rules: RulesDto, valid: boolean, dataMalformed: boolean, };
 
 export type LoadModPreviewRequest = { sourceKey: string, };
 
@@ -105,7 +105,7 @@ export type SourceKindDto = "expansion" | "local" | "workshop";
 
 export type SeverityDto = "error" | "warning" | "info";
 
-export type DiagnosticCodeDto = "gameVersionUnknown" | "gameVersionUnsupported" | "xmlMalformed" | "packageIdMissing" | "packageIdDuplicate" | "sourceReadFailed" | "dependencyMissing" | "configModMissing" | "activeModMissing" | "dependencyInactive" | "orderViolationLoadAfter" | "orderViolationLoadBefore" | "incompatibleActive" | "circularDependency";
+export type DiagnosticCodeDto = "gameVersionUnknown" | "gameVersionUnsupported" | "xmlMalformed" | "packageIdMissing" | "packageIdDuplicate" | "packageIdLocalOverride" | "bothCopiesActive" | "sourceReadFailed" | "dependencyMissing" | "configModMissing" | "activeModMissing" | "dependencyInactive" | "orderViolationLoadAfter" | "orderViolationLoadBefore" | "incompatibleActive" | "circularDependency";
 
 export type DiagnosticLocationDto = { sourceKey: string | null, path: string, xmlPath: string | null, line: number | null, col: number | null, byteOffset: number | null, };
 

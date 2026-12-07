@@ -36,11 +36,11 @@ pub(crate) fn check_missing_dependencies(
     for pkg in list.iter() {
         if let Some(metadata) = catalog.get(pkg) {
             for dep in &metadata.rules.mod_dependencies {
-                if !catalog.contains(&dep.package_id) {
+                if catalog.load_ids_for_package(&dep.package_id).is_empty() {
                     let alt_satisfied = dep
                         .alternative_package_ids
                         .iter()
-                        .any(|alt| list.contains(alt));
+                        .any(|alt| package_active(catalog, list, alt));
                     if !alt_satisfied {
                         diagnostics.push(
                             Diagnostic::new(
@@ -82,11 +82,13 @@ pub(crate) fn check_inactive_dependencies(
     for pkg in list.iter() {
         if let Some(metadata) = catalog.get(pkg) {
             for dep in &metadata.rules.mod_dependencies {
-                if catalog.contains(&dep.package_id) && !list.contains(&dep.package_id) {
+                if !catalog.load_ids_for_package(&dep.package_id).is_empty()
+                    && !package_active(catalog, list, &dep.package_id)
+                {
                     let alt_satisfied = dep
                         .alternative_package_ids
                         .iter()
-                        .any(|alt| list.contains(alt));
+                        .any(|alt| package_active(catalog, list, alt));
                     if !alt_satisfied {
                         diagnostics.push(
                             Diagnostic::new(
@@ -120,6 +122,13 @@ pub(crate) fn check_inactive_dependencies(
         }
     }
     diagnostics
+}
+
+fn package_active(catalog: &ModCatalog, list: &ActiveModList, package_id: &PackageId) -> bool {
+    catalog
+        .load_ids_for_package(package_id)
+        .iter()
+        .any(|load_id| list.contains(load_id))
 }
 
 fn dependency_identity(package: &PackageId, dependency: &Dependency) -> DiagnosticIdentity {

@@ -386,7 +386,7 @@ async fn cleanup_candidates(
     roots: &CanonicalSourceRoots,
 ) -> AppResult<Vec<ModCleanupCandidateDto>> {
     let mut candidates = Vec::new();
-    for (_, metadata) in catalog.iter() {
+    for metadata in catalog.iter_sources() {
         if let Some(candidate) = cleanup_candidate(metadata, kind, roots).await? {
             candidates.push(candidate);
         }

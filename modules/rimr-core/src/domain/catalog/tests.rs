@@ -87,7 +87,8 @@ fn sentinel_package_ids_do_not_create_duplicates() {
     assert_eq!(cat.insert(meta("", "ka")), CatalogInsertResult::Inserted);
     assert_eq!(cat.insert(meta("", "kb")), CatalogInsertResult::Inserted);
     assert_eq!(cat.insert(meta("   ", "kc")), CatalogInsertResult::Inserted);
-    assert_eq!(cat.len(), 3);
+    assert!(cat.is_empty());
+    assert_eq!(cat.iter_sources().len(), 3);
     assert!(
         cat.get(&PackageId::missing()).is_none(),
         "sentinel entries are source-key addressable only"
@@ -184,5 +185,88 @@ fn a_third_copy_extends_the_existing_duplicate_record() {
             ModSourceKey::new("b"),
             ModSourceKey::new("c"),
         ]
+    );
+}
+
+#[test]
+fn official_directory_priority_and_workshop_suffix_preserve_physical_copies() {
+    let mut cat = ModCatalog::new();
+    let mut workshop = meta("foo", "12345");
+    workshop.source_kind = SourceKind::Workshop;
+    let mut official = meta("foo", "official");
+    official.source_kind = SourceKind::Expansion;
+    cat.insert(workshop);
+    cat.insert(meta("foo", "local"));
+    cat.insert(official);
+
+    let logical = PackageId::new("foo");
+    let workshop_id = PackageId::new("foo_steam");
+    assert_eq!(cat.get(&logical).unwrap().source_key.as_str(), "official");
+    let workshop = cat.get(&workshop_id).unwrap();
+    assert_eq!(workshop.source_key.as_str(), "12345");
+    assert_eq!(workshop.package_id, logical);
+    assert_eq!(cat.iter_sources().len(), 3);
+    assert_eq!(cat.load_ids_for_package(&logical), [logical, workshop_id]);
+}
+
+#[test]
+fn workshop_subscription_order_controls_selection_and_keeps_unsubscribed_sources() {
+    let mut cat = ModCatalog::new();
+    for key in ["111", "222", "333"] {
+        let mut item = meta("foo", key);
+        item.source_kind = SourceKind::Workshop;
+        cat.insert(item);
+    }
+    let load_id = PackageId::new("foo");
+    assert!(cat.contains(&load_id));
+    assert!(cat.get(&load_id).is_none());
+    assert_eq!(cat.candidate_source_keys(&load_id).len(), 3);
+
+    cat.set_workshop_order(vec![ModSourceKey::new("333"), ModSourceKey::new("111")]);
+    assert_eq!(cat.get(&load_id).unwrap().source_key.as_str(), "333");
+    assert!(!cat.contains(&PackageId::new("foo_steam")));
+    assert_eq!(cat.iter_sources().len(), 3);
+
+    cat.set_workshop_order(Vec::new());
+    assert!(!cat.contains(&load_id));
+    assert_eq!(cat.iter_sources().len(), 3);
+}
+
+#[test]
+fn a_literal_steam_suffix_does_not_alias_to_a_different_package() {
+    let mut cat = ModCatalog::new();
+    cat.insert(meta("foo", "local"));
+    cat.insert(meta("foo_steam", "literal"));
+    let mut workshop = meta("foo", "111");
+    workshop.source_kind = SourceKind::Workshop;
+    cat.insert(workshop);
+
+    let suffix_id = PackageId::new("foo_steam");
+    assert_eq!(cat.get(&suffix_id).unwrap().source_key.as_str(), "literal");
+    assert_eq!(
+        cat.load_ids_for_package(&PackageId::new("foo")),
+        [PackageId::new("foo")]
+    );
+    assert_eq!(cat.iter_sources().len(), 3);
+}
+
+#[test]
+fn config_lookup_prefers_exact_ids_and_strips_at_most_one_suffix() {
+    let mut cat = ModCatalog::new();
+    cat.insert(meta("foo", "base"));
+    let base_id = PackageId::new("foo");
+    let workshop_id = PackageId::new("foo_steam");
+    let double_suffix_id = PackageId::new("foo_steam_steam");
+
+    assert!(!cat.contains(&workshop_id));
+    assert!(cat.get(&workshop_id).is_none());
+    assert_eq!(cat.resolve_config_load_id(&workshop_id), Some(&base_id));
+    assert_eq!(cat.resolve_config_load_id(&double_suffix_id), None);
+
+    cat.insert(meta("foo_steam", "literal"));
+    assert_eq!(cat.resolve_config_load_id(&workshop_id), Some(&workshop_id));
+    assert_eq!(
+        cat.resolve_config_load_id(&double_suffix_id),
+        Some(&workshop_id)
     );
 }

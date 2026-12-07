@@ -141,8 +141,21 @@ pub async fn scan_mod_metadata(source: &dyn ModSource, opts: &ScanOpts) -> AppRe
         }
     }
 
+    let workshop_sources = catalog
+        .iter_sources()
+        .filter(|metadata| {
+            metadata.source_kind == SourceKind::Workshop && !metadata.package_id.is_sentinel()
+        })
+        .map(|metadata| metadata.source_key.clone())
+        .collect::<Vec<_>>();
+    if !workshop_sources.is_empty()
+        && let Some(order) = source.workshop_order(&workshop_sources).await
+    {
+        catalog.set_workshop_order(order);
+    }
+
     tracing::info!(
-        mods = catalog.len(),
+        mods = catalog.iter_sources().len(),
         diagnostics = diagnostics.len(),
         "mod metadata scan complete"
     );
@@ -182,7 +195,7 @@ async fn read_entries(
     let entries = source.discover_mods().await?;
     let concurrency = concurrency.max(1);
 
-    let mut entries_with_bytes: Vec<EntryReadResult> = stream::iter(entries)
+    Ok(stream::iter(entries)
         .map(|entry| async move {
             let bytes = source
                 .read_about_xml(&entry.key)
@@ -194,21 +207,10 @@ async fn read_entries(
                 .map_err(AppError::from);
             (entry.key, entry.kind, bytes, features)
         })
-        .buffer_unordered(concurrency)
+        // The first official or local directory seen by the game wins a collision.
+        .buffered(concurrency)
         .collect()
-        .await;
-
-    entries_with_bytes.sort_by(|a, b| {
-        let rank = |kind| match kind {
-            SourceKind::Expansion => 0,
-            SourceKind::Local => 1,
-            SourceKind::Workshop => 2,
-        };
-        rank(a.1)
-            .cmp(&rank(b.1))
-            .then_with(|| a.0.as_str().cmp(b.0.as_str()))
-    });
-    Ok(entries_with_bytes)
+        .await)
 }
 
 fn find_xml_tag_offset(bytes: &[u8], tag: &str) -> Option<u64> {

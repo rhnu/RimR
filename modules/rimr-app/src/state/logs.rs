@@ -64,9 +64,9 @@ impl AppState {
         let pfid_lookup: HashMap<String, (Option<String>, Option<String>)> =
             if let Some(catalog) = catalog.as_ref() {
                 catalog
-                    .iter()
-                    .filter(|(_, m)| m.source_kind == SourceKind::Workshop)
-                    .filter_map(|(_, m)| {
+                    .iter_sources()
+                    .filter(|m| m.source_kind == SourceKind::Workshop)
+                    .filter_map(|m| {
                         let pfid = workshop_file_id_from_mod_path(m.source_key.as_str())?;
                         Some((
                             pfid.as_str().to_string(),

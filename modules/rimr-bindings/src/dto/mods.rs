@@ -36,6 +36,10 @@ pub struct ModMetadataDto {
     pub source_kind: SourceKindDto,
     pub workshop_file_id: Option<String>,
     pub package_id: String,
+    // The game's load ID, when this physical installation represents a list entry.
+    pub load_id: Option<String>,
+    // The contested game ID for each candidate, including non-representative copies.
+    pub candidate_load_id: Option<String>,
     pub path: String,
     #[ts(type = "number")]
     pub modified_at_ms: u64,
@@ -228,6 +232,8 @@ pub enum DiagnosticCodeDto {
     XmlMalformed,
     PackageIdMissing,
     PackageIdDuplicate,
+    PackageIdLocalOverride,
+    BothCopiesActive,
     SourceReadFailed,
     DependencyMissing,
     ConfigModMissing,

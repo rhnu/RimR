@@ -10,7 +10,7 @@ mod mod_metadata;
 mod package_id;
 
 pub use active_order::ActiveModList;
-pub use catalog::{CatalogInsertResult, DuplicatePackageId, ModCatalog};
+pub use catalog::{CatalogInsertResult, DuplicatePackageId, DuplicateResolution, ModCatalog};
 pub use dependency::Dependency;
 pub use game_version::GameVersion;
 pub use ids::{EntryId, IdentityError, ModListId, TagId};

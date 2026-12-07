@@ -78,6 +78,19 @@ async fn multiple_mods_concurrent() {
     assert!(report.catalog.contains(&PackageId::new("mod.c")));
 }
 
+#[tokio::test]
+async fn local_duplicates_follow_discovery_order_and_keep_both_sources() {
+    let src = MemoryModSource::builder()
+        .mod_entry("z-first", SourceKind::Local, VALID_ABOUT)
+        .mod_entry("a-second", SourceKind::Local, VALID_ABOUT)
+        .build();
+    let report = scan_mod_metadata(&src, &ScanOpts::default()).await.unwrap();
+
+    let effective = report.catalog.get(&PackageId::new("test.single")).unwrap();
+    assert_eq!(effective.source_key.as_str(), "z-first");
+    assert_eq!(report.catalog.iter_sources().len(), 2);
+}
+
 /// A mod with no About.xml gets an invalid record and no diagnostic.
 #[tokio::test]
 async fn no_about_xml_is_invalid_record() {
@@ -87,7 +100,7 @@ async fn no_about_xml_is_invalid_record() {
     let report = scan_mod_metadata(&src, &ScanOpts::default())
         .await
         .expect("scan should succeed");
-    assert_eq!(report.catalog.len(), 1);
+    assert_eq!(report.catalog.iter_sources().len(), 1);
     assert!(report.diagnostics.is_empty());
     let meta = report
         .catalog
@@ -107,7 +120,7 @@ async fn malformed_xml_produces_diagnostic() {
     let report = scan_mod_metadata(&src, &ScanOpts::default())
         .await
         .expect("scan should succeed");
-    assert_eq!(report.catalog.len(), 1);
+    assert_eq!(report.catalog.iter_sources().len(), 1);
     assert_eq!(report.diagnostics.len(), 1);
     let meta = report
         .catalog
@@ -130,7 +143,7 @@ async fn missing_package_id_produces_diagnostic() {
     let report = scan_mod_metadata(&src, &ScanOpts::default())
         .await
         .expect("scan should succeed");
-    assert_eq!(report.catalog.len(), 1);
+    assert_eq!(report.catalog.iter_sources().len(), 1);
     assert_eq!(report.diagnostics.len(), 1);
     let meta = report
         .catalog
@@ -191,7 +204,7 @@ async fn read_about_xml_error_produces_diagnostic() {
     let report = scan_mod_metadata(&ReadErrorSource, &ScanOpts::default())
         .await
         .expect("scan should keep per-mod read errors non-fatal");
-    assert_eq!(report.catalog.len(), 1);
+    assert_eq!(report.catalog.iter_sources().len(), 1);
     assert_eq!(report.diagnostics.len(), 1);
     assert_eq!(report.diagnostics[0].code, DiagnosticCode::SourceReadFailed);
     assert!(report.diagnostics[0].message.contains("test permission"));
@@ -283,7 +296,7 @@ async fn mixed_source_compiles_and_reports() {
     let report = scan_mod_metadata(&src, &ScanOpts::default())
         .await
         .expect("scan should succeed");
-    assert_eq!(report.catalog.len(), 3);
+    assert_eq!(report.catalog.iter_sources().len(), 3);
     assert!(report.catalog.contains(&PackageId::new("mod.good")));
     assert!(
         !report.catalog.contains(&PackageId::missing()),

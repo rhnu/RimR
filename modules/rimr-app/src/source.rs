@@ -1,4 +1,7 @@
-use std::path::{Path, PathBuf};
+use std::{
+    collections::HashMap,
+    path::{Path, PathBuf},
+};
 
 use async_trait::async_trait;
 use rimr_core::{ModFeatures, ModSourceEntry, ModSourceKey, SourceFile, SourceKind};
@@ -62,6 +65,31 @@ impl ModSource for FsModSource {
         }
         tracing::info!(count = entries.len(), "mod discovery complete");
         Ok(entries)
+    }
+
+    async fn workshop_order(&self, source_keys: &[ModSourceKey]) -> Option<Vec<ModSourceKey>> {
+        let by_id: HashMap<_, _> = source_keys
+            .iter()
+            .filter_map(|key| {
+                let id = rimr_steam::workshop_file_id_from_mod_path(key.as_str())?;
+                Some((id.numeric(), key))
+            })
+            .collect();
+        if by_id.is_empty() {
+            return None;
+        }
+        match crate::workshop::subscription_order(&self.roots.game_dir).await {
+            Ok(ids) => Some(
+                ids.iter()
+                    .filter_map(|id| by_id.get(id).copied())
+                    .cloned()
+                    .collect(),
+            ),
+            Err(error) => {
+                tracing::debug!(error = %error.report(), "Workshop subscription order unavailable");
+                None
+            },
+        }
     }
 
     async fn read_about_xml(&self, key: &ModSourceKey) -> Result<Option<SourceFile>, SourceError> {
