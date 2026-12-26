@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- Fixed a Windows “Entry Point Not Found” dialog when scanning or unsubscribing from Workshop mods with newer RimWorld Steam libraries.
+
 ## 0.5.3
 
 - Fixed Ctrl and Shift selection across the full row in the disabled list. You can select catalog mods, disabled list entries, and group members together.

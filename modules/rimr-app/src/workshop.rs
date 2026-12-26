@@ -1,4 +1,4 @@
-use std::{collections::HashMap, path::Path, pin::pin, process::Stdio, time::Duration};
+use std::{collections::HashMap, path::Path, pin::pin, time::Duration};
 
 use rimr_steam::{NativeEvent, NativeOutcome, NativeRequest};
 use tokio::{
@@ -7,8 +7,11 @@ use tokio::{
     time::{Instant, timeout, timeout_at},
 };
 
-use crate::{AppError, AppErrorCode, AppResult, workshop_runtime::native_command};
+use crate::{AppError, AppErrorCode, AppResult, workshop_runtime::spawn_helper};
 
+// A catalog scan holds the workspace operation lock. Steam is optional for that scan.
+const ORDER_TIMEOUT: Duration = Duration::from_secs(2);
+const FIRST_RESPONSE: Duration = Duration::from_secs(5);
 const RESPONSE_IDLE: Duration = Duration::from_secs(60);
 const EXIT_GRACE: Duration = Duration::from_secs(5);
 
@@ -27,15 +30,19 @@ pub(crate) async fn unsubscribe(
 /// Fetch the current account's ordered, locally enabled subscriptions.
 pub(crate) async fn subscription_order(game_dir: &Path) -> AppResult<Vec<u64>> {
     let mut result = None;
-    run_helper(game_dir, &NativeRequest::SubscriptionOrder, |event| {
+    let query = run_helper(game_dir, &NativeRequest::SubscriptionOrder, |event| {
         result = Some(match event {
             NativeEvent::SubscriptionOrder { ids } => Ok(ids),
             NativeEvent::Unavailable { detail } => Err(steam_error(detail)),
             _ => return false,
         });
         true
-    })
-    .await?;
+    });
+    // Bound startup, the read-only exchange and shutdown together. The helper
+    // is killed on drop. A separate process handles each unsubscribe batch.
+    timeout(ORDER_TIMEOUT, query).await.map_err(|error| {
+        steam_error("Timed out querying Steam Workshop subscription order").with_source(error)
+    })??;
     result.unwrap_or_else(|| Err(steam_error("Steam did not return a subscription order")))
 }
 
@@ -47,30 +54,24 @@ async fn run_helper(
     let mut request = serde_json::to_vec(request)?;
     request.push(b'\n');
 
-    // Keep the staged helper and its runtime alive until the process has exited.
-    let mut native = native_command(game_dir)?;
-    let mut child = native
-        .command
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .kill_on_drop(true)
-        .spawn()
+    let mut helper = timeout(FIRST_RESPONSE, spawn_helper(game_dir))
+        .await
         .map_err(|error| {
-            steam_error("Could not start the Steam Workshop helper").with_source(error)
-        })?;
+            steam_error("Steam Workshop helper startup timed out").with_source(error)
+        })??;
+    let child = &mut helper.child;
 
     let (Some(stdin), Some(stdout), Some(stderr)) =
         (child.stdin.take(), child.stdout.take(), child.stderr.take())
     else {
-        kill_and_wait(&mut child).await;
+        kill_and_wait(child).await;
         return Err(steam_error(
             "The Steam Workshop helper pipes are unavailable",
         ));
     };
 
     let failure = {
-        let mut exchange = pin!(exchange(&mut child, stdin, stdout, &request, &mut accept));
+        let mut exchange = pin!(exchange(child, stdin, stdout, &request, &mut accept));
         let mut diagnostics = pin!(read_diagnostics(stderr));
         tokio::select! {
             failure = exchange.as_mut() => {
@@ -96,7 +97,7 @@ async fn exchange(
     let mut line = Vec::new();
     let result = async {
         let write_request = async {
-            timeout(RESPONSE_IDLE, stdin.write_all(request))
+            timeout(FIRST_RESPONSE, stdin.write_all(request))
                 .await
                 .map_err(|error| {
                     steam_error("The Steam Workshop helper did not read its request")
@@ -154,7 +155,7 @@ async fn read_events(
     line: &mut Vec<u8>,
     accept: &mut impl FnMut(NativeEvent) -> bool,
 ) -> AppResult<()> {
-    let mut deadline = Instant::now() + RESPONSE_IDLE;
+    let mut deadline = Instant::now() + FIRST_RESPONSE;
     loop {
         let count = timeout_at(deadline, reader.read_until(b'\n', line))
             .await
@@ -165,12 +166,20 @@ async fn read_events(
             .map_err(|error| {
                 steam_error("Could not read the Steam Workshop helper result").with_source(error)
             })?;
-        if let Some(event) = parse_event(line)
-            && accept(event)
-        {
-            deadline = Instant::now() + RESPONSE_IDLE;
-        }
+        let event = parse_event(line);
         line.clear();
+        if let Some(event) = event {
+            let terminal = matches!(
+                event,
+                NativeEvent::Unavailable { .. } | NativeEvent::SubscriptionOrder { .. }
+            );
+            if accept(event) {
+                if terminal {
+                    return Ok(());
+                }
+                deadline = Instant::now() + RESPONSE_IDLE;
+            }
+        }
         if count == 0 {
             return Ok(());
         }

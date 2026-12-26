@@ -86,7 +86,11 @@ impl ModSource for FsModSource {
                     .collect(),
             ),
             Err(error) => {
-                tracing::debug!(error = %error.report(), "Workshop subscription order unavailable");
+                tracing::warn!(
+                    error = %error.report(),
+                    path = ?error.path,
+                    "Continuing the mod scan without Steam Workshop subscription order"
+                );
                 None
             },
         }

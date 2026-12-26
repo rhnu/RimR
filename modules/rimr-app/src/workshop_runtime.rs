@@ -1,10 +1,10 @@
 use std::{
     env, fs, io,
     path::{Path, PathBuf},
+    process::Stdio,
 };
 
-use tempfile::TempDir;
-use tokio::process::Command;
+use tokio::process::{Child, Command};
 
 use crate::{AppError, AppErrorCode, AppResult};
 
@@ -32,13 +32,29 @@ const LIBRARY_PATHS: &[&str] = &[
     "RimWorldMac.app/Contents/PlugIns/steam_api.bundle/Contents/MacOS/libsteam_api.dylib",
 ];
 
-pub(crate) struct NativeCommand {
-    pub(crate) command: Command,
+pub(crate) struct NativeHelper {
+    pub(crate) child: Child,
+    #[cfg(not(all(windows, target_env = "msvc")))]
     // Keep the child files alive through its exit, including cancellation.
-    _runtime_dir: TempDir,
+    _runtime_dir: tempfile::TempDir,
 }
 
-pub(crate) fn native_command(game_dir: &Path) -> AppResult<NativeCommand> {
+pub(crate) async fn spawn_helper(game_dir: &Path) -> AppResult<NativeHelper> {
+    // Filesystem access and process creation can block. Keep the scan timeout
+    // responsive even while the OS is still preparing the child.
+    let game_dir = game_dir.to_path_buf();
+    tokio::task::spawn_blocking(move || start_helper(&game_dir))
+        .await
+        .map_err(|error| {
+            AppError::new(
+                AppErrorCode::SteamUnavailable,
+                "Steam helper startup task failed",
+            )
+            .with_source(error)
+        })?
+}
+
+fn start_helper(game_dir: &Path) -> AppResult<NativeHelper> {
     let helper_name = format!("{HELPER}{}", env::consts::EXE_SUFFIX);
     let app = env::current_exe().map_err(|error| {
         AppError::new(
@@ -47,8 +63,45 @@ pub(crate) fn native_command(game_dir: &Path) -> AppResult<NativeCommand> {
         )
         .with_source(error)
     })?;
-    let helper = app.with_file_name(&helper_name);
+    let helper = app.with_file_name(helper_name);
     let library = game_steam_library(game_dir)?;
+    #[cfg(all(windows, target_env = "msvc"))]
+    let mut command = installed_helper(&helper, &library)?;
+    #[cfg(not(all(windows, target_env = "msvc")))]
+    let (mut command, runtime_dir) = staged_helper(&helper, &library)?;
+    #[cfg(windows)]
+    command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    let child = command
+        .env_remove("SteamAppId")
+        .env_remove("SteamGameId")
+        .env_remove("SteamOverlayGameId")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true)
+        .spawn()
+        .map_err(|error| runtime_error("cannot start the Steam Workshop helper", helper, error))?;
+    Ok(NativeHelper {
+        child,
+        #[cfg(not(all(windows, target_env = "msvc")))]
+        _runtime_dir: runtime_dir,
+    })
+}
+
+#[cfg(all(windows, target_env = "msvc"))]
+fn installed_helper(helper: &Path, library: &Path) -> AppResult<Command> {
+    let library = std::path::absolute(library).map_err(|error| {
+        runtime_error("cannot resolve the RimWorld Steam library", library, error)
+    })?;
+    let mut command = Command::new(helper);
+    command
+        .current_dir(helper.parent().expect("the helper is next to RimR"))
+        .env(rimr_steam::STEAM_LIBRARY_ENV, library);
+    Ok(command)
+}
+
+#[cfg(not(all(windows, target_env = "msvc")))]
+fn staged_helper(helper: &Path, library: &Path) -> AppResult<(Command, tempfile::TempDir)> {
     let runtime_dir = tempfile::Builder::new()
         .prefix("rimr-steam-")
         .tempdir()
@@ -59,25 +112,21 @@ pub(crate) fn native_command(game_dir: &Path) -> AppResult<NativeCommand> {
             )
             .with_source(error)
         })?;
-    let runtime_helper = runtime_dir.path().join(helper_name);
+    let runtime_helper = runtime_dir
+        .path()
+        .join(helper.file_name().expect("the helper has a filename"));
     let library_name = library
         .file_name()
         .expect("Steam library paths name a file");
     let runtime_library = runtime_dir.path().join(library_name);
 
-    stage_helper(&helper, &runtime_helper)?;
-    fs::copy(&library, &runtime_library).map_err(|error| {
+    stage_helper(helper, &runtime_helper)?;
+    fs::copy(library, &runtime_library).map_err(|error| {
         runtime_error("cannot prepare the RimWorld Steam library", library, error)
     })?;
 
     let mut command = Command::new(runtime_helper);
-    command
-        .current_dir(runtime_dir.path())
-        .env_remove("SteamAppId")
-        .env_remove("SteamGameId")
-        .env_remove("SteamOverlayGameId");
-    #[cfg(target_os = "windows")]
-    command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    command.current_dir(runtime_dir.path());
     #[cfg(target_os = "linux")]
     command
         .env("LD_LIBRARY_PATH", runtime_dir.path())
@@ -91,10 +140,7 @@ pub(crate) fn native_command(game_dir: &Path) -> AppResult<NativeCommand> {
         }
     }
 
-    Ok(NativeCommand {
-        command,
-        _runtime_dir: runtime_dir,
-    })
+    Ok((command, runtime_dir))
 }
 
 fn game_steam_library(game_dir: &Path) -> AppResult<PathBuf> {
@@ -121,7 +167,7 @@ fn game_steam_library(game_dir: &Path) -> AppResult<PathBuf> {
     .with_path(game_dir.to_path_buf()))
 }
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(any(target_os = "macos", all(windows, not(target_env = "msvc"))))]
 fn stage_helper(source: &Path, destination: &Path) -> AppResult<()> {
     fs::copy(source, destination)
         .map_err(|error| runtime_error("cannot prepare the RimR Steam helper", source, error))?;

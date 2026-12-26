@@ -9,11 +9,17 @@ use rimr_steam::{NativeEvent, NativeOutcome, RIMWORLD_APP_ID};
 use steamworks::{Client, PublishedFileId, SteamAPIInitError, SteamError, SteamId, UGC, sys};
 use thiserror::Error;
 
+#[cfg(all(windows, target_env = "msvc"))]
+mod windows;
+
 const CALLBACK_TIMEOUT: Duration = Duration::from_secs(25);
 const CALLBACK_INTERVAL: Duration = Duration::from_millis(20);
 
 #[derive(Debug, Error)]
 pub enum SteamSessionError {
+    #[cfg(all(windows, target_env = "msvc"))]
+    #[error("Cannot use the RimWorld Steam library: {0:#}")]
+    Library(#[source] anyhow::Error),
     #[error("Could not initialize Steamworks for RimWorld: {0:?}")]
     Initialization(#[source] SteamAPIInitError),
     #[error("Steamworks connected with app ID {actual} instead of RimWorld ({expected}).")]
@@ -32,6 +38,9 @@ pub enum SteamSessionError {
 pub struct SteamSession {
     client: Client,
     account: SteamId,
+    // The Steam client must shut down before the library is released.
+    #[cfg(all(windows, target_env = "msvc"))]
+    _runtime: windows::Runtime,
 }
 
 impl SteamSession {
@@ -40,8 +49,15 @@ impl SteamSession {
     /// # Errors
     /// Returns an error if Steamworks cannot initialize for `RimWorld` or Steam is offline.
     pub fn connect() -> Result<Self, SteamSessionError> {
+        #[cfg(all(windows, target_env = "msvc"))]
+        let runtime = windows::Runtime::load().map_err(SteamSessionError::Library)?;
         let client =
             Client::init_app(RIMWORLD_APP_ID).map_err(SteamSessionError::Initialization)?;
+        #[cfg(all(windows, target_env = "msvc"))]
+        let actual = runtime
+            .app_id(&client)
+            .map_err(SteamSessionError::Library)?;
+        #[cfg(not(all(windows, target_env = "msvc")))]
         let actual = client.utils().app_id().0;
         if actual != RIMWORLD_APP_ID {
             return Err(SteamSessionError::WrongApp {
@@ -56,6 +72,8 @@ impl SteamSession {
         Ok(Self {
             client,
             account: user.steam_id(),
+            #[cfg(all(windows, target_env = "msvc"))]
+            _runtime: runtime,
         })
     }
 

@@ -13,7 +13,11 @@ pnpm tauri dev
 
 `pnpm dev` 单独启动前端开发服务器。`pnpm build` 检查并构建前端；`pnpm build:assets` 仅构建资源，供已完成类型检查的流水线使用。`pnpm build:bin` 构建本地桌面可执行文件，`pnpm bundle` 构建当前平台的安装包。
 
-桌面开发和打包入口会按目标平台构建 Steam 辅助程序，将它放在 RimR 可执行文件旁。修改辅助程序后需要重新执行 `pnpm tauri dev`。Linux 包中的辅助程序使用 gzip 压缩。Steam 操作启动时，从配置的 RimWorld 安装目录获取 Steam 运行库，在独立的临时目录中运行辅助程序。
+桌面开发和打包入口会按目标平台构建 Steam 辅助程序，将它放在 RimR 可执行文件旁。修改辅助程序后需要重新执行 `pnpm tauri dev`。Steam 操作使用配置的 RimWorld 安装目录中的运行库。
+
+Windows 发布版（MSVC）直接启动安装目录中的辅助程序。[启动代码](../modules/rimr-app/src/workshop_runtime.rs)通过子进程环境变量 `RIMR_STEAM_LIBRARY` 传入 DLL 绝对路径。[延迟加载](../modules/rimr-steam-native/build.rs)让[辅助程序入口](../modules/rimr-steam-native/src/main.rs)可以先关闭该子进程的系统错误弹窗，再[加载运行库](../modules/rimr-steam-native/src/session/windows.rs)并检查所需入口。实际 App ID 由同一份 DLL 的 SteamUtils v010 或 v011 提供。更新 Steamworks 调用时同步核对所需入口。
+
+其他构建仍在临时目录中将辅助程序与游戏运行库放在一起。Linux 包中的辅助程序使用 gzip 压缩。
 
 macOS 发布签名沿用现有 Apple 签名凭据。Steam 辅助程序单独签名，并获得加载游戏所带 Valve 动态库所需的权限。
 
@@ -68,7 +72,9 @@ PR 和 main 推送按变更范围并行检查，发布 tag 运行完整检查。
 
 `rimr-bindings` 只定义传输 DTO 并生成 TypeScript。领域类型与存储类型独立定义，在 IPC 边界转换；不要让 core 反向依赖 bindings，也不要把 DTO 直接作为仓储模型。Tauri 命令只转交应用用例并处理宿主边界，插件注册留在桌面宿主。
 
-工坊操作从[桌面命令](../app/src-tauri/src/commands/mods.rs)进入[应用用例](../modules/rimr-app/src/state/workshop.rs)，按来源解析工坊条目。[进程通信](../modules/rimr-app/src/workshop.rs)通过 [rimr-steam 协议](../modules/rimr-steam/src/native.rs)传递请求和逐项结果。[rimr-steam-native](../modules/rimr-steam-native/src/session.rs)负责登录会话、Steamworks 调用及其回调。Steam App ID 和原生运行库的生命周期限定在辅助进程内。
+[扫描模组](../modules/rimr-app/src/services/scan.rs)时，[文件来源](../modules/rimr-app/src/source.rs)查询当前账户的工坊订阅顺序。退订从[桌面命令](../app/src-tauri/src/commands/mods.rs)进入[应用用例](../modules/rimr-app/src/state/workshop.rs)，按来源解析工坊条目。两者都通过[进程通信](../modules/rimr-app/src/workshop.rs)和 [rimr-steam 协议](../modules/rimr-steam/src/native.rs)传递请求与结果。[rimr-steam-native](../modules/rimr-steam-native/src/session.rs)负责登录会话、Steamworks 调用及其回调。独立进程把 Steam App ID 环境变量和原生运行库的生命周期限定在一次请求内，主程序可在超时时终止它并保留已确认的结果。
+
+扫描期间持有工作区操作锁，因此查询订阅顺序最多等待 2 秒。查询失败时记录原因并按本机文件继续扫描，保留可能的工坊副本。只有 Steam 成功返回空列表才表示没有对应订阅。用户发起的退订单独等待逐项确认。
 
 内部错误保留类型、操作上下文和 `source` 原因链；到宿主边界才转换为稳定 IPC 错误码。最终失败由处理边界记录一次，其他层补充上下文并传播。日志由桌面入口统一初始化，应用用例使用 tracing span 关联操作；普通取消和非阻断诊断不应当作重复错误记录。
 

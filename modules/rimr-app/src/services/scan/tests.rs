@@ -79,6 +79,22 @@ async fn multiple_mods_concurrent() {
 }
 
 #[tokio::test]
+async fn missing_steam_order_keeps_installed_workshop_copies_without_guessing_a_winner() {
+    let src = MemoryModSource::builder()
+        .mod_entry("local", SourceKind::Local, VALID_ABOUT)
+        .mod_entry("111", SourceKind::Workshop, VALID_ABOUT)
+        .mod_entry("222", SourceKind::Workshop, VALID_ABOUT)
+        .build();
+    let report = scan_mod_metadata(&src, &ScanOpts::default()).await.unwrap();
+    let catalog = report.catalog;
+    let local = catalog.get(&PackageId::new("test.single")).unwrap();
+    assert_eq!(local.source_kind, SourceKind::Local);
+    let workshop = PackageId::new("test.single_steam");
+    assert_eq!(catalog.candidate_source_keys(&workshop).len(), 2);
+    assert!(catalog.get(&workshop).is_none());
+}
+
+#[tokio::test]
 async fn local_duplicates_follow_discovery_order_and_keep_both_sources() {
     let src = MemoryModSource::builder()
         .mod_entry("z-first", SourceKind::Local, VALID_ABOUT)

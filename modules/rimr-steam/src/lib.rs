@@ -3,6 +3,8 @@ mod native;
 use std::{num::NonZeroU64, path::Path};
 
 pub use acf::*;
+#[cfg(all(windows, target_env = "msvc"))]
+pub use native::STEAM_LIBRARY_ENV;
 pub use native::{NativeEvent, NativeOutcome, NativeRequest};
 
 pub const RIMWORLD_APP_ID: u32 = 294_100;

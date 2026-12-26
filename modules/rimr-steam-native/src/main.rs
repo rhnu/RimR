@@ -5,6 +5,9 @@ use rimr_steam::{NativeEvent, NativeRequest};
 use rimr_steam_native::SteamSession;
 
 fn main() -> Result<()> {
+    #[cfg(all(windows, target_env = "msvc"))]
+    suppress_system_dialogs();
+
     let mut request = String::new();
     io::stdin()
         .lock()
@@ -42,6 +45,21 @@ fn main() -> Result<()> {
             session.unsubscribe(ids, |event| write_event(&mut output, &event))
         },
     }
+}
+
+#[cfg(all(windows, target_env = "msvc"))]
+fn suppress_system_dialogs() {
+    use windows_sys::Win32::System::Diagnostics::Debug::{
+        GetErrorMode, SEM_FAILCRITICALERRORS, SEM_NOGPFAULTERRORBOX, SEM_NOOPENFILEERRORBOX,
+        SetErrorMode,
+    };
+
+    // SAFETY: Reading the current process flags has no preconditions.
+    let inherited = unsafe { GetErrorMode() };
+    let silent = SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX;
+    // SAFETY: Only this child changes its process flags, before Steam starts any threads.
+    // The parent handles failure via IPC or exit status.
+    unsafe { SetErrorMode(inherited | silent) };
 }
 
 fn write_event(output: &mut impl Write, event: &NativeEvent) -> Result<()> {
