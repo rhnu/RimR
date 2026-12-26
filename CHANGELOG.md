@@ -4,7 +4,10 @@
 
 ## Unreleased
 
+## 0.5.4
+
 - Fixed a Windows “Entry Point Not Found” dialog when scanning or unsubscribing from Workshop mods with newer RimWorld Steam libraries.
+- Mod scans now wait up to two seconds for Steam, then continue with installed files. If Steam cannot load, the unsubscribe dialog explains the failure before any request is submitted.
 
 ## 0.5.3
 
