@@ -18,11 +18,15 @@ pub struct SteamWorkshopLogEntryDto {
     pub published_file_id: String,
     pub mod_name: Option<String>,
     pub package_id: Option<String>,
-    #[ts(type = "number")]
-    pub time_updated_ms: u64,
-    #[ts(type = "number")]
-    pub time_touched_ms: u64,
-    pub has_manifest: bool,
+    pub installed: bool,
+    pub manifest: Option<String>,
+    #[ts(type = "number | null")]
+    pub time_updated_ms: Option<u64>,
+    #[ts(type = "number | null")]
+    pub time_touched_ms: Option<u64>,
+    pub latest_manifest: Option<String>,
+    #[ts(type = "number | null")]
+    pub latest_time_updated_ms: Option<u64>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]

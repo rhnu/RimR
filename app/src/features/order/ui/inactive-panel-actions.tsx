@@ -2,17 +2,13 @@ import type { ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ButtonGroup } from '@/components/ui/button-group';
 import { Row } from '@/components/ui/layout';
-import type { AvailableModSortKey, SortDirection } from '@/domain/mods/available-mods';
+import {
+  availableModSortKeys,
+  type AvailableModSortKey,
+  type SortDirection,
+} from '@/domain/mods/available-mods';
 import { SortDirectionButton } from '@/features/order/ui/order-toolbar';
 import { ListSearchInput } from './list-search';
-
-const availableSortKeys: ReadonlyArray<AvailableModSortKey> = [
-  'name',
-  'packageId',
-  'author',
-  'source',
-  'modifiedAt',
-];
 
 export function InactivePanelActions({
   search,
@@ -47,7 +43,7 @@ export function InactivePanelActions({
           className="h-7 min-w-0 border border-input-border bg-background px-1.5 text-xs"
           aria-label={t('order.aria.sortAvailable')}
         >
-          {availableSortKeys.map((key) => (
+          {availableModSortKeys.map((key) => (
             <option key={key} value={key}>
               {t(`order.sort.${key}`)}
             </option>

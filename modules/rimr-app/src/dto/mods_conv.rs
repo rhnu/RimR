@@ -1,4 +1,4 @@
-use std::{collections::HashMap, path::Path, time::UNIX_EPOCH};
+use std::collections::HashMap;
 
 use rimr_bindings::dto::{
     ActiveListLoadDto, CatalogSnapshotDto, DependencyDto, DiagnosticCodeDto, DiagnosticDto,
@@ -10,19 +10,27 @@ use rimr_core::{
     Dependency, Diagnostic, DiagnosticCode, DiagnosticSuppression, DuplicatePackageId, ModCatalog,
     ModMetadata, ModsConfig, Rules, Severity, SourceKind,
 };
-use rimr_steam::workshop_file_id_from_mod_path;
 
 use super::packages;
-use crate::{ActiveLoadResult, ValidateOrderResult};
+use crate::{
+    ActiveLoadResult, ValidateOrderResult,
+    installations::{Installation, InstallationSnapshot},
+};
 
-pub fn catalog_snapshot(catalog: &ModCatalog, diagnostics: &[Diagnostic]) -> CatalogSnapshotDto {
+pub(crate) fn catalog_snapshot(
+    scan_id: u64,
+    catalog: &ModCatalog,
+    installations: &InstallationSnapshot,
+    diagnostics: &[Diagnostic],
+) -> CatalogSnapshotDto {
     CatalogSnapshotDto {
-        catalog: mod_catalog(catalog),
+        scan_id,
+        catalog: mod_catalog(catalog, installations),
         diagnostics: diagnostics.iter().map(diagnostic).collect(),
     }
 }
 
-pub fn mod_catalog(catalog: &ModCatalog) -> ModCatalogDto {
+fn mod_catalog(catalog: &ModCatalog, installations: &InstallationSnapshot) -> ModCatalogDto {
     let mut assignments = HashMap::new();
     for id in catalog.package_ids() {
         let candidates = catalog.candidate_source_keys(id);
@@ -44,7 +52,12 @@ pub fn mod_catalog(catalog: &ModCatalog) -> ModCatalogDto {
                     .get(&metadata.source_key)
                     .copied()
                     .unwrap_or_default();
-                mod_metadata(metadata, load_id, candidate_load_id)
+                mod_metadata(
+                    metadata,
+                    &installations.sources[&metadata.source_key],
+                    load_id,
+                    candidate_load_id,
+                )
             })
             .collect(),
         duplicate_package_ids: catalog
@@ -72,6 +85,7 @@ fn duplicate_package_id(duplicate: &DuplicatePackageId) -> DuplicatePackageIdDto
 
 fn mod_metadata(
     metadata: &ModMetadata,
+    installation: &Installation,
     load_id: Option<&rimr_core::PackageId>,
     candidate_load_id: Option<&rimr_core::PackageId>,
 ) -> ModMetadataDto {
@@ -79,15 +93,12 @@ fn mod_metadata(
     ModMetadataDto {
         source_key: path.clone(),
         source_kind: source_kind(metadata.source_kind),
-        workshop_file_id: if metadata.source_kind == SourceKind::Workshop {
-            workshop_file_id_from_mod_path(&path).map(|id| id.numeric().to_string())
-        } else {
-            None
-        },
+        workshop_file_id: installation.workshop_id.map(|id| id.to_string()),
         package_id: metadata.package_id.as_str().to_string(),
         load_id: load_id.map(ToString::to_string),
         candidate_load_id: candidate_load_id.map(ToString::to_string),
-        modified_at_ms: modified_at_ms(&path),
+        directory_modified_at_ms: installation.directory_modified_at_ms,
+        workshop_updated_at_ms: installation.workshop_updated_at_ms,
         path,
         name: metadata.name.as_deref().map(str::to_string),
         authors: metadata
@@ -110,19 +121,6 @@ fn mod_metadata(
         valid: metadata.valid,
         data_malformed: metadata.data_malformed,
     }
-}
-
-fn modified_at_ms(path: &str) -> u64 {
-    let Ok(metadata) = std::fs::metadata(Path::new(path)) else {
-        return 0;
-    };
-    metadata
-        .modified()
-        .ok()
-        .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
-        .map_or(0, |duration| {
-            u64::try_from(duration.as_millis()).unwrap_or(u64::MAX)
-        })
 }
 
 pub fn active_load(result: &ActiveLoadResult) -> ActiveListLoadDto {

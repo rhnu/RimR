@@ -7,6 +7,8 @@ use ts_rs::TS;
 #[serde(rename_all = "camelCase")]
 #[ts(rename_all = "camelCase")]
 pub struct CatalogSnapshotDto {
+    #[ts(type = "number")]
+    pub scan_id: u64,
     pub catalog: ModCatalogDto,
     pub diagnostics: Vec<DiagnosticDto>,
 }
@@ -41,8 +43,10 @@ pub struct ModMetadataDto {
     // The contested game ID for each candidate, including non-representative copies.
     pub candidate_load_id: Option<String>,
     pub path: String,
-    #[ts(type = "number")]
-    pub modified_at_ms: u64,
+    #[ts(type = "number | null")]
+    pub directory_modified_at_ms: Option<u64>,
+    #[ts(type = "number | null")]
+    pub workshop_updated_at_ms: Option<u64>,
     pub name: Option<String>,
     pub authors: Vec<String>,
     pub supported_versions: Vec<String>,

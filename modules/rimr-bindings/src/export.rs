@@ -4,7 +4,7 @@ use crate::{
     app_config::{AppConfig, BootstrapStatusDto, Locale, PathsConfig, Theme},
     dto::{
         ActiveListLoadDto, ApplyModListDto, ApplyModListRequest, CatalogSnapshotDto,
-        CleanModsRequest, CommandError, CommandErrorCode, ConfiguredDirectoryKind,
+        ChangeTimingDto, CleanModsRequest, CommandError, CommandErrorCode, ConfiguredDirectoryKind,
         CopyWorkshopModToLocalRequest, CopyWorkshopModToLocalResultDto,
         CopyWorkshopModToLocalStatusDto, CreateModListRequest, DeleteModListRequest, DependencyDto,
         DiagnosticCodeDto, DiagnosticDto, DiagnosticLocationDto, DiagnosticSuppressionDto,
@@ -13,13 +13,14 @@ use crate::{
         ExportLibrarySettingsFileRequest, ExportModListFileDto, ExportModListFileRequest,
         GameConfigBackupDto, GameConfigBackupMetaDto, ImportGameConfigBackupDto,
         ImportGameConfigBackupRequest, ImportLibrarySettingsFileRequest, ImportModListFileRequest,
-        LibraryDto, LibrarySettingsDto, LibrarySettingsFileDto, LoadModFolderSizeRequest,
-        LoadModPreviewRequest, LoadPlayerLogRequest, LogEntryDto, LogLevelDto, LogSourceDto,
-        ModCatalogDto, ModCleanupCandidateDto, ModCleanupKindDto, ModCleanupPreviewDto,
-        ModCleanupPreviewRequest, ModCleanupReasonDto, ModCleanupResultDto, ModCleanupSkippedDto,
-        ModFolderSizeDto, ModIdentityDto, ModListDto, ModListEntryDto, ModListFileDto,
-        ModListGroupChildDto, ModListIndexDto, ModListSummaryDto, ModMetadataDto, ModPreviewDto,
-        ModSourceRequest, ModTagBindingDto, ModsConfigDto, OpenConfiguredDirectoryRequest,
+        LibraryDto, LibrarySettingsDto, LibrarySettingsFileDto, LoadModChangesRequest,
+        LoadModFolderSizeRequest, LoadModPreviewRequest, LoadPlayerLogRequest, LogEntryDto,
+        LogLevelDto, LogSourceDto, ModCatalogDto, ModChangeDto, ModChangeKindDto, ModChangesDto,
+        ModCleanupCandidateDto, ModCleanupKindDto, ModCleanupPreviewDto, ModCleanupPreviewRequest,
+        ModCleanupReasonDto, ModCleanupResultDto, ModCleanupSkippedDto, ModFolderSizeDto,
+        ModIdentityDto, ModListDto, ModListEntryDto, ModListFileDto, ModListGroupChildDto,
+        ModListIndexDto, ModListSummaryDto, ModMetadataDto, ModPreviewDto, ModSourceRequest,
+        ModTagBindingDto, ModsConfigDto, OpenConfiguredDirectoryRequest,
         OpenModSettingsFileRequest, OpenSteamWorkshopPageRequest, PlayerLogDto, ReadSaveModIdsDto,
         ReadSaveModIdsRequest, RimrFileKind, RulesDto, SaveAppConfigRequest,
         SaveLibrarySettingsRequest, SaveModListRequest, SetCurrentModListRequest, SeverityDto,
@@ -49,6 +50,11 @@ pub fn generate_typescript() -> String {
     push::<CommandErrorCode>(&cfg, &mut out);
     push::<SaveAppConfigRequest>(&cfg, &mut out);
     push::<CatalogSnapshotDto>(&cfg, &mut out);
+    push::<LoadModChangesRequest>(&cfg, &mut out);
+    push::<ModChangesDto>(&cfg, &mut out);
+    push::<ModChangeDto>(&cfg, &mut out);
+    push::<ModChangeKindDto>(&cfg, &mut out);
+    push::<ChangeTimingDto>(&cfg, &mut out);
     push::<ModCatalogDto>(&cfg, &mut out);
     push::<DuplicatePackageIdDto>(&cfg, &mut out);
     push::<ModMetadataDto>(&cfg, &mut out);

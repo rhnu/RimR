@@ -5,6 +5,7 @@ import {
   entrySortableId,
   inactiveCatalogSortableId,
 } from '@/features/order/dnd-ids';
+import { defaultAvailableSortDirection } from '@/domain/mods/available-mods';
 import { catalogItemKey } from '@/domain/mods/catalog';
 import { resolveInstalledMod } from '@/domain/mods/identity';
 import type { InactiveRow, InactiveSortOptions } from './inactive-selectors-types';
@@ -20,10 +21,11 @@ export function buildInactiveRows(
   catalogMods: ModMetadataDto[],
   options: InactiveRenderOptions,
 ): InactiveRow[] {
+  const sortKey = options.sortKey ?? 'name';
   const sortOptions = {
     ...options,
-    sortKey: options.sortKey ?? 'name',
-    sortDirection: options.sortDirection ?? 'asc',
+    sortKey,
+    sortDirection: options.sortDirection ?? defaultAvailableSortDirection(sortKey),
   } satisfies InactiveSortOptions;
   const groupBlocks: InactiveRow[][] = [];
   const ordinaryRows: InactiveRow[] = [];

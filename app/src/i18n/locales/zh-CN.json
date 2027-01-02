@@ -1,4 +1,38 @@
 {
+  "modChanges": {
+    "menu": "最近的模组变更...",
+    "title": "最近的模组变更",
+    "reminder": "启动时提醒模组变更",
+    "remindSince": "提醒范围",
+    "reminderHint": "仅在已安装的模组确认发生变化时提醒。无法获取游戏启动时间时，改用上次启动 RimR 的时间。",
+    "baseline": "比较起点",
+    "game": "自上次启动 RimWorld 以来",
+    "rimr": "自上次启动 RimR 以来",
+    "off": "关闭",
+    "fallback": "无法获取 RimWorld 启动时间，已改用上次启动 RimR 的时间。",
+    "noBaseline": "尚未记录上次启动 RimR 的时间。本次扫描将作为后续比较的依据。",
+    "notice": "有 {{count}} 个模组发生变化",
+    "counts": "工坊版本变化 {{workshop}} 个，本地文件变化 {{local}} 个",
+    "view": "查看变更",
+    "setup": "请先在设置中配置游戏路径，再查看模组变更。",
+    "loading": "正在检查模组变更…",
+    "incomplete": "部分安装副本无法检查，报告可能不完整。",
+    "empty": "所选时段内未发现变更。",
+    "noEnabled": "当前启用的模组中没有匹配的变更。",
+    "listUnavailable": "无法加载当前列表，暂时无法显示启用状态。",
+    "enabledOnly": "仅显示当前启用的模组",
+    "enabled": "已启用",
+    "disabled": "未启用",
+    "uncertain": "变更时间不确定",
+    "unknownTime": "时间未知",
+    "fileTime": "最新文件修改时间",
+    "group": {
+      "workshop": "创意工坊版本变化（{{count}}）",
+      "local": "本地文件变化（{{count}}）",
+      "added": "新安装（{{count}}）",
+      "removed": "已移除（{{count}}）"
+    }
+  },
   "menu": {
     "file": "文件",
     "modList": "模组列表",
@@ -280,7 +314,8 @@
       "packageId": "Package ID",
       "author": "作者",
       "source": "来源",
-      "modifiedAt": "修改时间"
+      "directoryModifiedAt": "目录修改时间",
+      "workshopUpdatedAt": "工坊更新时间"
     },
     "state": {
       "loadingActive": "正在加载游戏活动列表...",
@@ -309,7 +344,8 @@
       "empty": "选择项目以查看详情。",
       "path": "路径",
       "folderSize": "文件夹大小",
-      "modifiedAt": "修改时间",
+      "directoryModifiedAt": "目录修改时间",
+      "workshopUpdatedAt": "工坊更新时间",
       "loading": "加载中...",
       "diagnostics": "诊断"
     },
@@ -513,15 +549,19 @@
       "refresh": "刷新",
       "notLoaded": "点击刷新加载 Steam 工坊数据。",
       "notFound": "未找到 Steam 工坊 ACF 文件。",
-      "noEntries": "没有已安装的工坊项目。",
+      "noEntries": "没有工坊记录。",
+      "installedCount": "已安装：{{count}}",
+      "detailsOnly": "仅有详情",
+      "columnLatest": "已知最新版本时间",
+      "manifest": "清单 ID",
       "noMatch": "没有匹配的条目。",
       "loadError": "加载 Steam 工坊数据失败。",
       "unknownMod": "未知模组",
       "columnMod": "模组",
       "columnPackageId": "包 ID",
       "columnFileId": "工坊 ID",
-      "columnUpdated": "更新时间",
-      "columnTouched": "访问时间"
+      "columnUpdated": "已安装版本更新时间",
+      "columnTouched": "上次接触时间"
     },
     "rimworld": {
       "playerLog": "Player.log",

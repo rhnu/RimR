@@ -2,11 +2,12 @@ use rimr_app::{
     app_config::default_data_dir,
     dto::{
         ActiveListLoadDto, CatalogSnapshotDto, CleanModsRequest, ConfiguredDirectoryKind,
-        CopyWorkshopModToLocalRequest, CopyWorkshopModToLocalResultDto, LoadModFolderSizeRequest,
-        LoadModPreviewRequest, ModCleanupPreviewDto, ModCleanupPreviewRequest, ModCleanupResultDto,
-        ModFolderSizeDto, ModPreviewDto, ModSourceRequest, OpenConfiguredDirectoryRequest,
-        OpenModSettingsFileRequest, OpenSteamWorkshopPageRequest, UnsubscribeWorkshopItemsRequest,
-        ValidateActiveOrderRequest, ValidateOrderDto, WorkshopUnsubscribeResultDto,
+        CopyWorkshopModToLocalRequest, CopyWorkshopModToLocalResultDto, LoadModChangesRequest,
+        LoadModFolderSizeRequest, LoadModPreviewRequest, ModChangesDto, ModCleanupPreviewDto,
+        ModCleanupPreviewRequest, ModCleanupResultDto, ModFolderSizeDto, ModPreviewDto,
+        ModSourceRequest, OpenConfiguredDirectoryRequest, OpenModSettingsFileRequest,
+        OpenSteamWorkshopPageRequest, UnsubscribeWorkshopItemsRequest, ValidateActiveOrderRequest,
+        ValidateOrderDto, WorkshopUnsubscribeResultDto,
     },
     state::AppState,
 };
@@ -21,6 +22,18 @@ pub async fn rebuild_mod_catalog(state: State<'_, AppState>) -> CommandResult<Ca
     tracing::info!(command = "rebuild_mod_catalog", "command invoked");
     state
         .rebuild_mod_catalog()
+        .await
+        .map_err(crate::error::from_app)
+}
+
+#[tauri::command]
+#[tracing::instrument(skip_all)]
+pub async fn load_mod_changes(
+    state: State<'_, AppState>,
+    request: LoadModChangesRequest,
+) -> CommandResult<ModChangesDto> {
+    state
+        .load_mod_changes(request.scan_id)
         .await
         .map_err(crate::error::from_app)
 }

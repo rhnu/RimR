@@ -7,6 +7,9 @@ pub mod dto;
 pub mod error;
 mod files;
 mod fs_utils;
+mod game_launch;
+mod installations;
+mod mod_changes;
 mod mod_file_info;
 pub mod paths;
 pub mod player_log;
@@ -19,6 +22,7 @@ pub mod state;
 mod storage;
 mod validation;
 mod workshop;
+mod workshop_manifest;
 mod workshop_runtime;
 
 pub use app::WorkspaceSession;

@@ -265,13 +265,13 @@ describe('order model inactive render sorting', () => {
     ]);
   });
 
-  it('keeps inactive groups above ordinary mods and sorts both sections by modified time', () => {
+  it('keeps inactive groups above ordinary mods and sorts both sections by directory time', () => {
     const mods = [
-      mod('a.core', 'Alpha', { modifiedAtMs: 5 }),
-      mod('b.dep', 'Beta', { modifiedAtMs: 10 }),
-      mod('c.extra', 'Charlie', { modifiedAtMs: 30 }),
-      mod('m.mid', 'Middle', { modifiedAtMs: 20 }),
-      mod('z.low', 'Low', { modifiedAtMs: 1 }),
+      mod('a.core', 'Alpha', { directoryModifiedAtMs: 5 }),
+      mod('b.dep', 'Beta', { directoryModifiedAtMs: 10 }),
+      mod('c.extra', 'Charlie', { directoryModifiedAtMs: 30 }),
+      mod('m.mid', 'Middle', { directoryModifiedAtMs: 20 }),
+      mod('z.low', 'Low', { directoryModifiedAtMs: 1 }),
     ];
     const rows = buildInactiveRows(
       [
@@ -303,8 +303,7 @@ describe('order model inactive render sorting', () => {
       {
         aliases: [],
         modByPackageId: new Map(mods.map((item) => [item.packageId, item])),
-        sortKey: 'modifiedAt',
-        sortDirection: 'desc',
+        sortKey: 'directoryModifiedAt',
       },
     );
 

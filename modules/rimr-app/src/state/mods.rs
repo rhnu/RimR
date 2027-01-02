@@ -1,6 +1,7 @@
 use std::{
     collections::HashSet,
     path::{Path, PathBuf},
+    sync::Arc,
 };
 
 use rimr_core::{ModCatalog, ModMetadata, ModSourceKey, SourceKind};
@@ -15,10 +16,12 @@ use crate::{
         ModFolderSizeDto, ModPreviewDto, OpenSteamWorkshopPageRequest, SteamWorkshopOpenTarget,
     },
     error::{AppError, AppErrorCode, AppResult},
-    mod_file_info,
+    installations::InstallationSnapshot,
+    mod_changes, mod_file_info,
     ports::ModSource,
     rules::ValidateOpts,
     source::{FsModSource, SourceRoots, load_no_version_warning},
+    workshop_manifest,
 };
 
 #[derive(Debug, Clone)]
@@ -47,7 +50,17 @@ impl AppState {
             },
             ..crate::ScanOpts::default()
         };
-        let mut report = crate::services::scan_mod_metadata(&source, &opts).await?;
+        let paths = self.get_config()?.paths;
+        let observed_at = mod_changes::now_ms();
+        let (scan, workshop) = tokio::join!(
+            crate::services::scan_mod_metadata(&source, &opts),
+            workshop_manifest::load(&paths),
+        );
+        let mut report = scan?;
+        let workshop = workshop.unwrap_or_else(|error| {
+            tracing::warn!(error = %error.report(), path = ?error.path, "Workshop history unavailable for this scan");
+            None
+        });
         let validation = ValidateOpts {
             no_version_warning: load_no_version_warning(&report.catalog, &game_version).await,
             game_version: Some(game_version),
@@ -60,15 +73,31 @@ impl AppState {
                 "Target game version is unknown; version-specific mod rules could not be selected",
             ));
         }
-        let dto = dto::catalog_snapshot(&report.catalog, &report.diagnostics);
+        let scan_id = self.read_state()?.generation + 1;
+        let (catalog, installations, dto) = tokio::task::spawn_blocking(move || {
+            let installations =
+                InstallationSnapshot::capture(&report.catalog, workshop.as_ref(), observed_at);
+            let dto = dto::catalog_snapshot(
+                scan_id,
+                &report.catalog,
+                &installations,
+                &report.diagnostics,
+            );
+            (report.catalog, installations, dto)
+        })
+        .await
+        .map_err(|error| {
+            AppError::new(AppErrorCode::Internal, "installation scan failed").with_source(error)
+        })?;
         tracing::info!(
             mods_found = dto.catalog.mods.len(),
             diagnostics = dto.diagnostics.len(),
             "mod catalog rebuild complete"
         );
         let mut state = self.write_state()?;
-        state.generation += 1;
-        state.workspace.replace_catalog(report.catalog, validation);
+        state.generation = scan_id;
+        state.installations = Some(Arc::new(installations));
+        state.workspace.replace_catalog(catalog, validation);
         state.canonical_source_roots = Some(canonical_source_roots);
         state.mod_previews.clear();
         state.mod_folder_sizes.clear();
@@ -172,7 +201,7 @@ impl AppState {
         Ok(loaded.dto)
     }
 
-    /// Rescans sources and lists invalid mods eligible for cleanup.
+    /// Lists invalid mods eligible for cleanup in the just-published catalog.
     ///
     /// # Errors
     /// Returns an error if scanning, path validation, file inspection, or session access fails.
@@ -181,7 +210,6 @@ impl AppState {
         request: ModCleanupPreviewRequest,
     ) -> AppResult<ModCleanupPreviewDto> {
         tracing::info!(kind = ?request.kind, "previewing mod cleanup");
-        self.rebuild_mod_catalog().await?;
         let (catalog, roots) = {
             let state = self.read_state()?;
             (

@@ -1,4 +1,5 @@
-import type { ModIdentityDto, ModListEntryDto, ModMetadataDto } from '@/commands';
+import type { ModIdentityDto, ModMetadataDto } from '@/commands';
+import { defaultAvailableSortDirection, type SortDirection } from '@/domain/mods/available-mods';
 import {
   displayName,
   identityForMod,
@@ -7,79 +8,76 @@ import {
 } from '@/domain/mods/identity';
 import type { InactiveSortOptions, InactiveRow } from './inactive-selectors-types';
 
-type SortCandidate = { identity: ModIdentityDto; mod: ModMetadataDto | undefined };
+type SortValue = string | number | null;
+const compareText = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true }).compare;
 
 export function sortGroupBlocks(
   blocks: InactiveRow[][],
   ctx: InactiveSortOptions,
 ): InactiveRow[][] {
-  return [...blocks].sort((a, b) => compareGroupBlocks(a, b, ctx));
+  if (blocks.length < 2) return blocks;
+  return blocks
+    .map((block) => {
+      const header = block[0];
+      const name =
+        header?.kind === 'entry' && header.entry.kind === 'group' ? header.entry.name : '';
+      return { block, name, value: groupSortValue(block, name, ctx) };
+    })
+    .sort(
+      (a, b) => compareValues(a.value, b.value, ctx.sortDirection) || compareText(a.name, b.name),
+    )
+    .map(({ block }) => block);
 }
 
 export function sortOrdinaryRows(rows: InactiveRow[], ctx: InactiveSortOptions): InactiveRow[] {
+  if (rows.length < 2) return rows;
   return rows
-    .map((row) => ({ row, candidate: rowSortCandidate(row, ctx) }))
-    .sort((a, b) => compareCandidates(a.candidate, b.candidate, ctx))
+    .map((row) => {
+      const identity = rowIdentity(row);
+      const mod =
+        row.kind === 'catalog' ? row.mod : resolveInstalledMod(identity, ctx.modByPackageId);
+      return {
+        row,
+        value: sortValue(identity, mod, ctx),
+        packageId: identity.packageId,
+        sourceKey: mod?.sourceKey ?? '',
+      };
+    })
+    .sort(
+      (a, b) =>
+        compareValues(a.value, b.value, ctx.sortDirection) ||
+        compareText(a.packageId, b.packageId) ||
+        compareText(a.sourceKey, b.sourceKey),
+    )
     .map(({ row }) => row);
 }
 
-function compareGroupBlocks(a: InactiveRow[], b: InactiveRow[], ctx: InactiveSortOptions): number {
-  const aEntry = groupBlockEntry(a);
-  const bEntry = groupBlockEntry(b);
-  if (!aEntry || !bEntry) return 0;
-  const primary =
-    ctx.sortKey === 'modifiedAt'
-      ? compareNumber(groupBlockModifiedAt(a, ctx), groupBlockModifiedAt(b, ctx))
-      : compareText(groupBlockSortText(a, aEntry, ctx), groupBlockSortText(b, bEntry, ctx));
-  if (primary !== 0) return primary * sortMultiplier(ctx);
-  return compareText(aEntry.name, bEntry.name);
+function rowIdentity(row: InactiveRow): ModIdentityDto {
+  if (row.kind === 'catalog') return identityForMod(row.mod);
+  if (row.kind === 'child') return row.child.identity;
+  return row.entry.kind === 'mod' ? row.entry.identity : { packageId: row.entry.id };
 }
 
-function compareCandidates(a: SortCandidate, b: SortCandidate, ctx: InactiveSortOptions): number {
-  const primary =
-    ctx.sortKey === 'modifiedAt'
-      ? compareNumber(a.mod?.modifiedAtMs ?? 0, b.mod?.modifiedAtMs ?? 0)
-      : compareText(candidateSortText(a, ctx), candidateSortText(b, ctx));
-  if (primary !== 0) return primary * sortMultiplier(ctx);
-  return (
-    compareText(a.identity.packageId, b.identity.packageId) ||
-    compareText(a.mod?.sourceKey ?? '', b.mod?.sourceKey ?? '')
-  );
+function groupSortValue(block: InactiveRow[], name: string, ctx: InactiveSortOptions): SortValue {
+  if (ctx.sortKey === 'name' || ctx.sortKey === 'packageId') return name;
+  // Groups use the latest known timestamp even when displayed oldest first.
+  const direction = defaultAvailableSortDirection(ctx.sortKey, ctx.sortDirection);
+  let best: SortValue = null;
+  for (const row of block) {
+    if (row.kind !== 'child') continue;
+    const { identity } = row.child;
+    const mod = resolveInstalledMod(identity, ctx.modByPackageId);
+    const value = sortValue(identity, mod, ctx);
+    if (compareValues(value, best, direction) < 0) best = value;
+  }
+  return best === '' ? name : best;
 }
 
-function rowSortCandidate(row: InactiveRow, ctx: InactiveSortOptions): SortCandidate {
-  if (row.kind === 'catalog') return { identity: identityForMod(row.mod), mod: row.mod };
-  if (row.kind === 'child') return identitySortCandidate(row.child.identity, ctx);
-  if (row.entry.kind === 'mod') return identitySortCandidate(row.entry.identity, ctx);
-  return { identity: { packageId: row.entry.id }, mod: undefined };
-}
-
-function identitySortCandidate(identity: ModIdentityDto, ctx: InactiveSortOptions): SortCandidate {
-  return { identity, mod: resolveInstalledMod(identity, ctx.modByPackageId) };
-}
-
-function groupBlockEntry(block: InactiveRow[]): Extract<ModListEntryDto, { kind: 'group' }> | null {
-  const entry = block[0]?.kind === 'entry' ? block[0].entry : null;
-  return entry?.kind === 'group' ? entry : null;
-}
-
-function groupBlockSortText(
-  block: InactiveRow[],
-  group: Extract<ModListEntryDto, { kind: 'group' }>,
+function sortValue(
+  identity: ModIdentityDto,
+  mod: ModMetadataDto | undefined,
   ctx: InactiveSortOptions,
-): string {
-  if (ctx.sortKey === 'name' || ctx.sortKey === 'packageId') return group.name;
-  return firstGroupBlockChildSortText(block, ctx) || group.name;
-}
-
-function firstGroupBlockChildSortText(block: InactiveRow[], ctx: InactiveSortOptions): string {
-  const sortedCandidates = groupBlockChildIdentities(block)
-    .map((identity) => identitySortCandidate(identity, ctx))
-    .sort((a, b) => compareCandidates(a, b, ctx));
-  return sortedCandidates[0] ? candidateSortText(sortedCandidates[0], ctx) : '';
-}
-
-function candidateSortText({ identity, mod }: SortCandidate, ctx: InactiveSortOptions): string {
+): SortValue {
   switch (ctx.sortKey) {
     case 'name':
       return mod
@@ -91,35 +89,17 @@ function candidateSortText({ identity, mod }: SortCandidate, ctx: InactiveSortOp
       return mod?.authors[0] ?? '';
     case 'source':
       return mod?.sourceKind ?? '';
-    case 'modifiedAt':
-      return String(mod?.modifiedAtMs ?? 0);
+    case 'directoryModifiedAt':
+      return mod?.directoryModifiedAtMs ?? null;
+    case 'workshopUpdatedAt':
+      return mod?.workshopUpdatedAtMs ?? null;
   }
 }
 
-function groupBlockModifiedAt(block: InactiveRow[], ctx: InactiveSortOptions): number {
-  return Math.max(
-    0,
-    ...groupBlockChildIdentities(block).map(
-      (identity) => resolveInstalledMod(identity, ctx.modByPackageId)?.modifiedAtMs ?? 0,
-    ),
-  );
-}
-
-function groupBlockChildIdentities(block: InactiveRow[]): ModIdentityDto[] {
-  return block.flatMap((row) => (row.kind === 'child' ? [row.child.identity] : []));
-}
-
-function sortMultiplier(ctx: InactiveSortOptions): number {
-  return ctx.sortDirection === 'asc' ? 1 : -1;
-}
-
-function compareText(a: string, b: string): number {
-  return a.localeCompare(b, undefined, {
-    sensitivity: 'base',
-    numeric: true,
-  });
-}
-
-function compareNumber(a: number, b: number): number {
-  return a === b ? 0 : a < b ? -1 : 1;
+function compareValues(a: SortValue, b: SortValue, direction: SortDirection): number {
+  if (a === b) return 0;
+  if (a === null) return 1;
+  if (b === null) return -1;
+  const order = typeof a === 'string' && typeof b === 'string' ? compareText(a, b) : a < b ? -1 : 1;
+  return direction === 'asc' ? order : -order;
 }

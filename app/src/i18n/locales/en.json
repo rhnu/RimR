@@ -1,4 +1,39 @@
 {
+  "modChanges": {
+    "menu": "Recent mod changes...",
+    "title": "Recent mod changes",
+    "reminder": "Mod changes at startup",
+    "remindSince": "Notify me of changes",
+    "reminderHint": "Only confirmed changes to installed mods trigger a reminder. If the game launch time is unknown, RimR uses its own previous launch.",
+    "baseline": "Compare changes since",
+    "game": "Since the last RimWorld launch",
+    "rimr": "Since the last RimR launch",
+    "off": "Off",
+    "fallback": "RimWorld launch time unavailable. Using the last RimR launch.",
+    "noBaseline": "No previous RimR launch was recorded. This scan establishes a reference for future comparisons.",
+    "notice_one": "{{count}} mod changed",
+    "notice_other": "{{count}} mods changed",
+    "counts": "Workshop: {{workshop}}, local: {{local}}",
+    "view": "View changes",
+    "setup": "Set up the game paths in Settings to check for mod changes.",
+    "loading": "Checking for mod changes…",
+    "incomplete": "Some installations could not be checked. The report may be incomplete.",
+    "empty": "No changes found for this period.",
+    "noEnabled": "No enabled mods match this report.",
+    "listUnavailable": "Could not load the current list. Enabled status is unavailable.",
+    "enabledOnly": "Enabled mods only",
+    "enabled": "Enabled",
+    "disabled": "Not enabled",
+    "uncertain": "Timing uncertain",
+    "unknownTime": "Time unknown",
+    "fileTime": "Latest file modification",
+    "group": {
+      "workshop": "Workshop version changes ({{count}})",
+      "local": "Local file changes ({{count}})",
+      "added": "New installations ({{count}})",
+      "removed": "Removed installations ({{count}})"
+    }
+  },
   "menu": {
     "file": "File",
     "modList": "Mod List",
@@ -281,7 +316,8 @@
       "packageId": "Package ID",
       "author": "Author",
       "source": "Source",
-      "modifiedAt": "Modified"
+      "directoryModifiedAt": "Directory modified",
+      "workshopUpdatedAt": "Workshop updated"
     },
     "state": {
       "loadingActive": "Loading game active list...",
@@ -310,7 +346,8 @@
       "empty": "Select an item to view details.",
       "path": "Path",
       "folderSize": "Folder size",
-      "modifiedAt": "Modified",
+      "directoryModifiedAt": "Directory modified",
+      "workshopUpdatedAt": "Workshop updated",
       "loading": "Loading...",
       "diagnostics": "Diagnostics"
     },
@@ -520,15 +557,19 @@
       "refresh": "Refresh",
       "notLoaded": "Click refresh to load Steam Workshop data.",
       "notFound": "Steam Workshop ACF file not found.",
-      "noEntries": "No workshop items installed.",
+      "noEntries": "No Workshop records.",
+      "installedCount": "Installed: {{count}}",
+      "detailsOnly": "Details only",
+      "columnLatest": "Latest known update",
+      "manifest": "Manifest ID",
       "noMatch": "No matching entries.",
       "loadError": "Failed to load Steam Workshop data.",
       "unknownMod": "Unknown mod",
       "columnMod": "Mod",
       "columnPackageId": "Package ID",
       "columnFileId": "Workshop ID",
-      "columnUpdated": "Updated",
-      "columnTouched": "Accessed"
+      "columnUpdated": "Installed version update",
+      "columnTouched": "Last touched"
     },
     "rimworld": {
       "playerLog": "Player.log",

@@ -25,13 +25,23 @@ export type CommandErrorCode = "configReadFailed" | "configWriteFailed" | "pathA
 
 export type SaveAppConfigRequest = { config: AppConfig, };
 
-export type CatalogSnapshotDto = { catalog: ModCatalogDto, diagnostics: Array<DiagnosticDto>, };
+export type CatalogSnapshotDto = { scanId: number, catalog: ModCatalogDto, diagnostics: Array<DiagnosticDto>, };
+
+export type LoadModChangesRequest = { scanId: number, };
+
+export type ModChangesDto = { gameStartedAtMs: number | null, previousStartedAtMs: number | null, startedAtMs: number, startup: boolean, incomplete: boolean, changes: Array<ModChangeDto>, };
+
+export type ModChangeDto = { sourceKey: string, sourceKind: SourceKindDto, packageId: string, name: string | null, eventId: string, kind: ModChangeKindDto, changedAtMs: number | null, sinceGame: ChangeTimingDto, sinceRimr: ChangeTimingDto, };
+
+export type ModChangeKindDto = "added" | "updated" | "removed";
+
+export type ChangeTimingDto = "yes" | "uncertain" | "no";
 
 export type ModCatalogDto = { mods: Array<ModMetadataDto>, duplicatePackageIds: Array<string>, duplicateVariants: Array<DuplicatePackageIdDto>, };
 
 export type DuplicatePackageIdDto = { packageId: string, sourceKeys: Array<string>, };
 
-export type ModMetadataDto = { sourceKey: string, sourceKind: SourceKindDto, workshopFileId: string | null, packageId: string, loadId: string | null, candidateLoadId: string | null, path: string, modifiedAtMs: number, name: string | null, authors: Array<string>, supportedVersions: Array<string>, description: string | null, modVersion: string | null, url: string | null, modIconPath: string | null, steamAppId: number | null, hasAssemblies: boolean, rules: RulesDto, valid: boolean, dataMalformed: boolean, };
+export type ModMetadataDto = { sourceKey: string, sourceKind: SourceKindDto, workshopFileId: string | null, packageId: string, loadId: string | null, candidateLoadId: string | null, path: string, directoryModifiedAtMs: number | null, workshopUpdatedAtMs: number | null, name: string | null, authors: Array<string>, supportedVersions: Array<string>, description: string | null, modVersion: string | null, url: string | null, modIconPath: string | null, steamAppId: number | null, hasAssemblies: boolean, rules: RulesDto, valid: boolean, dataMalformed: boolean, };
 
 export type LoadModPreviewRequest = { sourceKey: string, };
 
@@ -85,7 +95,7 @@ export type WorkshopUnsubscribeStatusDto = "unsubscribed" | "notSubscribed" | "f
 
 export type SteamWorkshopLogDto = { entries: Array<SteamWorkshopLogEntryDto>, acfPath: string, totalInstalled: number, found: boolean, };
 
-export type SteamWorkshopLogEntryDto = { publishedFileId: string, modName: string | null, packageId: string | null, timeUpdatedMs: number, timeTouchedMs: number, hasManifest: boolean, };
+export type SteamWorkshopLogEntryDto = { publishedFileId: string, modName: string | null, packageId: string | null, installed: boolean, manifest: string | null, timeUpdatedMs: number | null, timeTouchedMs: number | null, latestManifest: string | null, latestTimeUpdatedMs: number | null, };
 
 export type LogSourceDto = "playerLog" | "playerPrevLog";
 

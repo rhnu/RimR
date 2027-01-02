@@ -46,7 +46,16 @@ export function SelectedModMetadata({
       </Col>
       <Collapsible title={t('modDetails.sections.fileInfo')}>
         <Meta label={t('order.metadata.folderSize')} value={formatFileSize(folderSizeBytes)} />
-        <Meta label={t('order.metadata.modifiedAt')} value={formatTimestamp(mod?.modifiedAtMs)} />
+        <Meta
+          label={t('order.metadata.directoryModifiedAt')}
+          value={formatTimestamp(mod?.directoryModifiedAtMs)}
+        />
+        {mod?.sourceKind === 'workshop' && (
+          <Meta
+            label={t('order.metadata.workshopUpdatedAt')}
+            value={formatTimestamp(mod.workshopUpdatedAtMs)}
+          />
+        )}
         <Meta label={t('order.inspector.sourceKey')} value={mod?.sourceKey ?? '-'} mono />
       </Collapsible>
       {mod ? <RulesMetadata mod={mod} /> : null}
@@ -176,6 +185,6 @@ function RuleMeta({ label, values }: { label: string; values: string[] }) {
 }
 
 function formatTimestamp(value: number | null | undefined): string {
-  if (!value) return '-';
+  if (value == null) return '-';
   return new Date(value).toLocaleString();
 }

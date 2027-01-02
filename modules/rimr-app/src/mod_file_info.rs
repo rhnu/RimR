@@ -1,7 +1,7 @@
 use std::{
     io::Cursor,
     path::{Path, PathBuf},
-    time::UNIX_EPOCH,
+    time::{SystemTime, UNIX_EPOCH},
 };
 
 use base64::Engine;
@@ -12,6 +12,9 @@ use crate::{
     error::{AppError, AppErrorCode, AppResult},
     fs_utils::resolve_path_case_insensitive,
 };
+
+mod inventory;
+pub(crate) use inventory::{directory_modified_at_ms, local_inventory};
 
 #[derive(Debug, Clone)]
 pub struct CachedModPreview {
@@ -35,7 +38,7 @@ struct ModPreviewFingerprint {
 
 #[derive(Debug, Clone)]
 pub struct CachedModFolderSize {
-    fingerprint: ModFolderSizeFingerprint,
+    directory_modified: Option<SystemTime>,
     dto: ModFolderSizeDto,
 }
 
@@ -45,9 +48,24 @@ pub struct LoadedModFolderSize {
     pub cache: CachedModFolderSize,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct ModFolderSizeFingerprint {
-    modified_at_ms: u64,
+#[derive(Debug)]
+pub(crate) struct LocalInventory {
+    pub fingerprint: String,
+    pub modified_at_ms: Option<u64>,
+    pub size_bytes: u64,
+    directory_modified: SystemTime,
+}
+
+impl LocalInventory {
+    pub(crate) fn cached_folder_size(&self, source_key: String) -> CachedModFolderSize {
+        CachedModFolderSize {
+            directory_modified: Some(self.directory_modified),
+            dto: ModFolderSizeDto {
+                source_key,
+                folder_size_bytes: self.size_bytes,
+            },
+        }
+    }
 }
 
 /// # Errors
@@ -69,7 +87,10 @@ pub fn load_mod_preview(
         preview_path: preview_path
             .as_ref()
             .map(|path| path.to_string_lossy().to_string()),
-        preview_modified_at_ms: preview_metadata.as_ref().map(metadata_modified_at_ms),
+        preview_modified_at_ms: preview_metadata
+            .as_ref()
+            .and_then(|metadata| metadata.modified().ok())
+            .and_then(unix_millis),
         preview_size_bytes: preview_metadata.as_ref().map(std::fs::Metadata::len),
     };
 
@@ -110,13 +131,13 @@ pub fn load_mod_folder_size(
     cached: Option<CachedModFolderSize>,
 ) -> AppResult<LoadedModFolderSize> {
     tracing::info!(%source_key, ?mod_path, cache_hit = cached.is_some(), "loading mod folder size");
-    let metadata = ensure_readable_path(mod_path)?;
-    let fingerprint = ModFolderSizeFingerprint {
-        modified_at_ms: metadata_modified_at_ms(&metadata),
-    };
+    let metadata = std::fs::symlink_metadata(mod_path)
+        .map_err(|source| AppError::io(AppErrorCode::SourceIo, mod_path, source))?;
+    let directory_modified = metadata.modified().ok();
 
     if let Some(cached) = cached
-        && cached.fingerprint == fingerprint
+        && directory_modified.is_some()
+        && cached.directory_modified == directory_modified
     {
         return Ok(LoadedModFolderSize {
             dto: cached.dto.clone(),
@@ -126,11 +147,11 @@ pub fn load_mod_folder_size(
 
     let dto = ModFolderSizeDto {
         source_key,
-        folder_size_bytes: folder_size_best_effort(mod_path),
+        folder_size_bytes: inventory::folder_size_best_effort(mod_path, &metadata)?,
     };
     tracing::info!(source_key = %dto.source_key, folder_size_bytes = dto.folder_size_bytes, "mod folder size loaded");
     let cache = CachedModFolderSize {
-        fingerprint,
+        directory_modified,
         dto: dto.clone(),
     };
     Ok(LoadedModFolderSize { dto, cache })
@@ -144,33 +165,8 @@ fn ensure_readable_path(path: &Path) -> AppResult<std::fs::Metadata> {
     })
 }
 
-fn metadata_modified_at_ms(metadata: &std::fs::Metadata) -> u64 {
-    metadata
-        .modified()
-        .ok()
-        .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
-        .map_or(0, |duration| {
-            u64::try_from(duration.as_millis()).unwrap_or(u64::MAX)
-        })
-}
-
-fn folder_size_best_effort(path: &Path) -> u64 {
-    let Ok(metadata) = std::fs::symlink_metadata(path) else {
-        return 0;
-    };
-    if metadata.is_file() {
-        return metadata.len();
-    }
-    if !metadata.is_dir() {
-        return 0;
-    }
-    let Ok(entries) = std::fs::read_dir(path) else {
-        return 0;
-    };
-    entries
-        .filter_map(Result::ok)
-        .map(|entry| folder_size_best_effort(&entry.path()))
-        .sum()
+fn unix_millis(time: SystemTime) -> Option<u64> {
+    u64::try_from(time.duration_since(UNIX_EPOCH).ok()?.as_millis()).ok()
 }
 
 fn find_preview_path(mod_path: &Path, mod_icon_path: Option<&str>) -> Option<PathBuf> {

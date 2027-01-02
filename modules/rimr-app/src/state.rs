@@ -1,5 +1,9 @@
 //! Shared session state and the coordination boundary for configuration and writes.
-use std::{collections::HashMap, path::PathBuf, sync::RwLock};
+use std::{
+    collections::HashMap,
+    path::PathBuf,
+    sync::{Arc, RwLock},
+};
 
 use crate::{
     WorkspaceSession,
@@ -7,6 +11,8 @@ use crate::{
     bootstrap,
     error::{AppError, AppErrorCode, AppResult},
     files,
+    installations::InstallationSnapshot,
+    mod_changes::History,
     mod_file_info::{CachedModFolderSize, CachedModPreview},
     paths,
     source::SourceRoots,
@@ -17,6 +23,7 @@ mod exchange;
 mod library;
 mod local_copy;
 mod logs;
+mod mod_changes;
 mod mod_settings;
 mod mods;
 mod workshop;
@@ -27,6 +34,7 @@ pub struct AppState {
     bootstrap_error: Option<AppError>,
     operations: tokio::sync::Mutex<()>,
     workshop_operation: tokio::sync::Mutex<()>,
+    history: AppResult<History>,
     inner: RwLock<SessionState>,
 }
 
@@ -34,6 +42,8 @@ pub struct AppState {
 struct SessionState {
     config: AppConfig,
     generation: u64,
+    installations: Option<Arc<InstallationSnapshot>>,
+    startup_scan: Option<u64>,
     workspace: WorkspaceSession,
     canonical_source_roots: Option<CanonicalSourceRoots>,
     mod_previews: HashMap<String, CachedModPreview>,
@@ -161,7 +171,18 @@ impl AppState {
         config: AppConfig,
         bootstrap_error: Option<AppError>,
     ) -> Self {
+        // Activity is optional: an unavailable history must not lock users out of their library.
+        let history = config_path
+            .as_deref()
+            .ok_or_else(|| {
+                AppError::new(
+                    AppErrorCode::PathNotConfigured,
+                    "configuration directory is unavailable",
+                )
+            })
+            .and_then(History::start);
         Self {
+            history,
             config_path,
             bootstrap_error,
             operations: tokio::sync::Mutex::new(()),
@@ -169,6 +190,8 @@ impl AppState {
             inner: RwLock::new(SessionState {
                 config,
                 generation: 0,
+                installations: None,
+                startup_scan: None,
                 workspace: WorkspaceSession::default(),
                 canonical_source_roots: None,
                 mod_previews: HashMap::new(),
@@ -221,6 +244,7 @@ fn invalidate_catalog(state: &mut SessionState) {
 fn clear_catalog_caches(state: &mut SessionState) {
     state.generation += 1;
     state.canonical_source_roots = None;
+    state.installations = None;
     state.mod_previews.clear();
     state.mod_folder_sizes.clear();
 }

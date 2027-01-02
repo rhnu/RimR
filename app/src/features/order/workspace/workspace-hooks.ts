@@ -16,6 +16,7 @@ import { useWorkspaceStore } from '@/stores/workspace-store';
 import { useOpenModFolder, useOpenSteamWorkshopPage } from '@/queries/native';
 import { queryKeys } from '@/queries/keys';
 import { buildOrderDiff } from '@/domain/mod-list/diff';
+import { defaultAvailableSortDirection } from '@/domain/mods/available-mods';
 import { useOrderSync } from '@/features/order/hooks/use-order-sync';
 import type { OrderDialog } from '@/features/order/types';
 
@@ -28,13 +29,16 @@ import type {
 } from './workspace-types';
 
 export function useOrderFilters(): OrderFilters {
-  const [availableSortKey, setAvailableSortKey] =
-    useState<OrderFilters['availableSortKey']>('name');
+  const [availableSortKey, setSortKey] = useState<OrderFilters['availableSortKey']>('name');
   const [availableSortDirection, setAvailableSortDirection] =
     useState<OrderFilters['availableSortDirection']>('asc');
   const [inactiveSearch, setInactiveSearch] = useState('');
   const [activeSearch, setActiveSearch] = useState('');
   const searchModes = useOrderSearchModeStore();
+  const setAvailableSortKey = useCallback((key: OrderFilters['availableSortKey']) => {
+    setSortKey(key);
+    setAvailableSortDirection((direction) => defaultAvailableSortDirection(key, direction));
+  }, []);
   const toggleAvailableSortDirection = useCallback(() => {
     setAvailableSortDirection((direction) => (direction === 'asc' ? 'desc' : 'asc'));
   }, []);

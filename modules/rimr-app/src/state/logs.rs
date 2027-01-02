@@ -1,12 +1,10 @@
 use std::{
     collections::HashMap,
-    fs::File,
     io::{ErrorKind, Read},
-    path::PathBuf,
 };
 
 use rimr_core::SourceKind;
-use rimr_steam::{appworkshop_acf_path, parse_appworkshop_acf, workshop_file_id_from_mod_path};
+use rimr_steam::workshop_file_id_from_mod_path;
 
 use super::AppState;
 use crate::{
@@ -25,120 +23,83 @@ impl AppState {
     pub async fn load_steam_workshop_log(&self) -> AppResult<SteamWorkshopLogDto> {
         tracing::info!("loading Steam workshop log");
 
-        let Some(acf_path) = self.workshop_manifest_path()? else {
-            tracing::info!("no Steam library with RimWorld found");
+        let roots = self.get_config()?.paths;
+        let source = crate::workshop_manifest::load_with_path(&roots).await?;
+        let acf_path = source
+            .path
+            .map_or_else(String::new, |path| path.to_string_lossy().into_owned());
+        let Some(manifest) = source.manifest else {
             return Ok(SteamWorkshopLogDto {
                 entries: Vec::new(),
-                acf_path: String::new(),
+                acf_path,
                 total_installed: 0,
                 found: false,
             });
         };
 
-        tracing::info!(path = ?acf_path, "reading ACF file");
-        let content = match tokio::fs::read_to_string(&acf_path).await {
-            Ok(content) => content,
-            Err(e) if e.kind() == ErrorKind::NotFound => {
-                tracing::info!(path = ?acf_path, "ACF file not found");
-                return Ok(SteamWorkshopLogDto {
-                    entries: Vec::new(),
-                    acf_path: acf_path.to_string_lossy().into_owned(),
-                    total_installed: 0,
-                    found: false,
-                });
-            },
-            Err(e) => {
-                return Err(
-                    AppError::new(AppErrorCode::SourceIo, "failed to read ACF file")
-                        .with_source(e)
-                        .with_path(acf_path),
-                );
-            },
-        };
-
-        let entries = parse_appworkshop_acf(&content).map_err(|e| {
-            AppError::new(AppErrorCode::Internal, "failed to parse ACF").with_source(e)
-        })?;
-
-        let catalog = self.read_state()?.workspace.catalog().cloned();
-        let pfid_lookup: HashMap<String, (Option<String>, Option<String>)> =
-            if let Some(catalog) = catalog.as_ref() {
-                catalog
-                    .iter_sources()
-                    .filter(|m| m.source_kind == SourceKind::Workshop)
-                    .filter_map(|m| {
-                        let pfid = workshop_file_id_from_mod_path(m.source_key.as_str())?;
-                        Some((
-                            pfid.as_str().to_string(),
-                            (
-                                m.name.as_deref().map(str::to_string),
-                                Some(m.package_id.as_str().to_string()),
-                            ),
-                        ))
-                    })
-                    .collect()
-            } else {
-                HashMap::new()
-            };
-
-        let total_installed = u32::try_from(entries.len()).unwrap_or(u32::MAX);
-        let dto_entries: Vec<SteamWorkshopLogEntryDto> = entries
+        let state = self.read_state()?;
+        let catalog = state
+            .workspace
+            .catalog()
+            .filter(|_| state.config.paths == roots);
+        let by_id: HashMap<_, _> = catalog
             .into_iter()
-            .map(|e| {
-                let (mod_name, package_id) = pfid_lookup
-                    .get(&e.published_file_id)
-                    .cloned()
-                    .unwrap_or((None, None));
-                SteamWorkshopLogEntryDto {
-                    published_file_id: e.published_file_id,
-                    mod_name,
-                    package_id,
-                    time_updated_ms: e.time_updated * 1000,
-                    time_touched_ms: e.time_touched * 1000,
-                    has_manifest: e.has_manifest,
-                }
+            .flat_map(rimr_core::ModCatalog::iter_sources)
+            .filter(|source| source.source_kind == SourceKind::Workshop)
+            .filter_map(|source| {
+                let id = workshop_file_id_from_mod_path(source.source_key.as_str())?;
+                Some((id.numeric(), source))
             })
             .collect();
 
+        let mut total_installed = 0_u32;
+        let mut entries: Vec<_> = manifest
+            .into_items()
+            .map(|(id, item)| {
+                let source = by_id.get(&id);
+                let installed = item.installed.is_some();
+                if installed {
+                    total_installed = total_installed.saturating_add(1);
+                }
+                let details = item.details.unwrap_or_default();
+                SteamWorkshopLogEntryDto {
+                    published_file_id: id.to_string(),
+                    mod_name: source.and_then(|m| m.name.as_deref()).map(str::to_owned),
+                    package_id: source
+                        .filter(|m| !m.package_id.is_sentinel())
+                        .map(|m| m.package_id.to_string()),
+                    installed,
+                    time_updated_ms: item
+                        .installed
+                        .as_ref()
+                        .and_then(|version| version.updated_at_ms),
+                    manifest: item.installed.and_then(|version| version.manifest),
+                    time_touched_ms: details.touched_at_ms,
+                    latest_manifest: details.latest_manifest,
+                    latest_time_updated_ms: details.latest_updated_at_ms,
+                }
+            })
+            .collect();
+        drop(state);
+
+        entries.sort_unstable_by(|a, b| {
+            b.time_updated_ms
+                .cmp(&a.time_updated_ms)
+                .then_with(|| b.installed.cmp(&a.installed))
+                .then_with(|| a.published_file_id.cmp(&b.published_file_id))
+        });
+
         tracing::info!(
-            entries = dto_entries.len(),
-            found = true,
+            entries = entries.len(),
+            total_installed,
             "Steam workshop log loaded"
         );
-
         Ok(SteamWorkshopLogDto {
-            entries: dto_entries,
-            acf_path: acf_path.to_string_lossy().into_owned(),
+            entries,
+            acf_path,
             total_installed,
             found: true,
         })
-    }
-
-    fn workshop_manifest_path(&self) -> AppResult<Option<PathBuf>> {
-        let steam_dirs = steamlocate::locate_all().unwrap_or_default();
-        let mut acf_path: Option<PathBuf> = None;
-
-        for steam_dir in &steam_dirs {
-            if let Ok(Some((_, library))) = steam_dir.find_app(rimr_steam::RIMWORLD_APP_ID) {
-                acf_path = Some(appworkshop_acf_path(library.path()));
-                break;
-            }
-        }
-
-        if acf_path.is_none()
-            && let Some(workshop_dir) = self.get_config()?.paths.workshop_mods_dir.as_ref()
-        {
-            let steamapps = workshop_dir
-                .ancestors()
-                .find(|p| p.file_name().is_some_and(|n| n == "steamapps"));
-            if let Some(steamapps) = steamapps
-                && let Some(library_root) = steamapps.parent()
-            {
-                acf_path = Some(appworkshop_acf_path(library_root));
-            }
-        }
-
-        Ok(acf_path)
     }
 
     /// Loads and parses the requested player log.
@@ -164,14 +125,7 @@ impl AppState {
 
         let (log_path, content, metadata) = tokio::task::spawn_blocking(move || {
             let file_name = source.file_name();
-            let mut log_path = game_data_dir.join("Logs").join(file_name);
-            let file = match File::open(&log_path) {
-                Err(error) if error.kind() == ErrorKind::NotFound => {
-                    log_path = game_data_dir.join(file_name);
-                    File::open(&log_path)
-                },
-                result => result,
-            };
+            let (log_path, file) = crate::game_launch::open_player_log(&game_data_dir, file_name);
             let (content, metadata) = file
                 .and_then(|mut file| {
                     let mut content = String::new();

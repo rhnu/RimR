@@ -25,6 +25,7 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool {
         autodetect_paths,
         clear_session_cache,
         rebuild_mod_catalog,
+        load_mod_changes,
         load_mod_preview,
         load_mod_folder_size,
         preview_mod_cleanup,

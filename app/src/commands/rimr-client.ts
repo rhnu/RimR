@@ -24,6 +24,8 @@ import type {
   ImportModListFileRequest,
   LibrarySettingsDto,
   CleanModsRequest,
+  LoadModChangesRequest,
+  ModChangesDto,
   LoadModFolderSizeRequest,
   LoadModPreviewRequest,
   LoadPlayerLogRequest,
@@ -93,6 +95,7 @@ type CommandContracts = {
     args: undefined;
     result: CatalogSnapshotDto;
   };
+  load_mod_changes: RequestCommand<LoadModChangesRequest, ModChangesDto>;
   load_mod_preview: {
     args: { request: LoadModPreviewRequest };
     result: ModPreviewDto;
@@ -248,6 +251,8 @@ export const rimrClient = {
   autodetectPaths: () => invokeCommand('autodetect_paths'),
   clearSessionCache: () => invokeCommand('clear_session_cache'),
   rebuildCatalog: () => invokeCommand('rebuild_mod_catalog'),
+  loadModChanges: (request: LoadModChangesRequest) =>
+    invokeCommand('load_mod_changes', { request }),
   loadModPreview: (request: LoadModPreviewRequest) =>
     invokeCommand('load_mod_preview', { request }),
   loadModFolderSize: (request: LoadModFolderSizeRequest) =>

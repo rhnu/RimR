@@ -32,7 +32,7 @@ export function SteamWorkshopTab() {
       <SteamWorkshopToolbar
         search={search}
         onSearchChange={setSearch}
-        hasData={hasData}
+        installedCount={query.data?.found ? query.data.totalInstalled : undefined}
         filteredCount={filtered.length}
         totalCount={entries.length}
         isFetching={query.isFetching}
@@ -56,7 +56,7 @@ export function SteamWorkshopTab() {
 function SteamWorkshopToolbar({
   search,
   onSearchChange,
-  hasData,
+  installedCount,
   filteredCount,
   totalCount,
   isFetching,
@@ -64,7 +64,7 @@ function SteamWorkshopToolbar({
 }: {
   search: string;
   onSearchChange: (value: string) => void;
-  hasData: boolean;
+  installedCount: number | undefined;
   filteredCount: number;
   totalCount: number;
   isFetching: boolean;
@@ -79,10 +79,15 @@ function SteamWorkshopToolbar({
         label={t('logs.steam.searchPlaceholder')}
         className="mr-auto h-8 w-32 max-w-xs flex-1 text-xs"
       />
-      {hasData ? (
-        <Badge variant="secondary">
-          {filteredCount}/{totalCount}
-        </Badge>
+      {installedCount !== undefined ? (
+        <>
+          <span className="text-xs text-muted-foreground">
+            {t('logs.steam.installedCount', { count: installedCount })}
+          </span>
+          <Badge variant="secondary">
+            {filteredCount}/{totalCount}
+          </Badge>
+        </>
       ) : null}
       <Button variant="outline" size="sm" onClick={onRefresh} disabled={isFetching}>
         {isFetching ? (
@@ -143,7 +148,11 @@ function SteamWorkshopBody({
     return (
       <div className="rounded-slight border border-border p-3">
         <p className="text-sm text-muted-foreground">{t('logs.steam.notFound')}</p>
-        <p className="mt-1 font-mono text-xs wrap-anywhere text-muted-foreground">{data.acfPath}</p>
+        {data.acfPath ? (
+          <p className="mt-1 font-mono text-xs wrap-anywhere text-muted-foreground">
+            {data.acfPath}
+          </p>
+        ) : null}
       </div>
     );
   }
@@ -170,32 +179,35 @@ function SteamWorkshopList({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="rounded-slight border border-border">
-      <Row
-        gap={3}
-        className="border-b border-border bg-muted/40 px-3 py-1 text-xs font-medium text-muted-foreground"
-      >
-        <span className="flex-1">{t('logs.steam.columnMod')}</span>
-        <span className="w-48">{t('logs.steam.columnPackageId')}</span>
-        <span className="w-36">{t('logs.steam.columnFileId')}</span>
-        <span className="w-36">{t('logs.steam.columnUpdated')}</span>
-        <span className="w-36">{t('logs.steam.columnTouched')}</span>
-      </Row>
-      <div ref={parentRef} className="h-[calc(100vh-250px)] overflow-auto">
-        <div style={{ height: virtualizer.getTotalSize(), position: 'relative', width: '100%' }}>
-          {virtualizer.getVirtualItems().map((virtualItem) => (
-            <SteamWorkshopRow
-              key={virtualItem.key}
-              entry={filtered[virtualItem.index]}
-              style={{
-                position: 'absolute',
-                top: virtualItem.start,
-                left: 0,
-                width: '100%',
-                height: virtualItem.size,
-              }}
-            />
-          ))}
+    <div className="overflow-x-auto rounded-slight border border-border">
+      <div className="min-w-[60rem]">
+        <Row
+          gap={2}
+          className="border-b border-border bg-muted/40 px-3 py-1 text-xs font-medium text-muted-foreground"
+        >
+          <span className="flex-1">{t('logs.steam.columnMod')}</span>
+          <span className="w-40">{t('logs.steam.columnPackageId')}</span>
+          <span className="w-28">{t('logs.steam.columnFileId')}</span>
+          <span className="w-44">{t('logs.steam.columnUpdated')}</span>
+          <span className="w-44">{t('logs.steam.columnLatest')}</span>
+          <span className="w-44">{t('logs.steam.columnTouched')}</span>
+        </Row>
+        <div ref={parentRef} className="h-[calc(100vh-250px)] overflow-auto">
+          <div style={{ height: virtualizer.getTotalSize(), position: 'relative', width: '100%' }}>
+            {virtualizer.getVirtualItems().map((virtualItem) => (
+              <SteamWorkshopRow
+                key={virtualItem.key}
+                entry={filtered[virtualItem.index]}
+                style={{
+                  position: 'absolute',
+                  top: virtualItem.start,
+                  left: 0,
+                  width: '100%',
+                  height: virtualItem.size,
+                }}
+              />
+            ))}
+          </div>
         </div>
       </div>
     </div>
@@ -211,16 +223,37 @@ function SteamWorkshopRow({
 }) {
   const { t } = useTranslation();
   return (
-    <Row gap={3} style={style} className="border-b border-border px-3 text-sm">
-      <span className="flex-1 truncate">{entry.modName ?? t('logs.steam.unknownMod')}</span>
-      <span className="w-48 truncate font-mono text-xs text-muted-foreground">
+    <Row gap={2} style={style} className="border-b border-border px-3 text-sm">
+      <span className="flex-1 truncate" title={entry.modName ?? undefined}>
+        {entry.modName ?? t('logs.steam.unknownMod')}
+      </span>
+      <span
+        className="w-40 truncate font-mono text-xs text-muted-foreground"
+        title={entry.packageId ?? undefined}
+      >
         {entry.packageId ?? '—'}
       </span>
-      <span className="w-36 font-mono text-xs text-muted-foreground">{entry.publishedFileId}</span>
-      <span className="w-36 text-xs text-muted-foreground">
-        {formatTimestamp(entry.timeUpdatedMs)}
+      <span
+        className="w-28 truncate font-mono text-xs text-muted-foreground"
+        title={entry.publishedFileId}
+      >
+        {entry.publishedFileId}
       </span>
-      <span className="w-36 text-xs text-muted-foreground">
+      <span
+        className="w-44 text-xs text-muted-foreground"
+        title={entry.manifest ? `${t('logs.steam.manifest')}: ${entry.manifest}` : undefined}
+      >
+        {entry.installed ? formatTimestamp(entry.timeUpdatedMs) : t('logs.steam.detailsOnly')}
+      </span>
+      <span
+        className="w-44 text-xs text-muted-foreground"
+        title={
+          entry.latestManifest ? `${t('logs.steam.manifest')}: ${entry.latestManifest}` : undefined
+        }
+      >
+        {formatTimestamp(entry.latestTimeUpdatedMs)}
+      </span>
+      <span className="w-44 text-xs text-muted-foreground">
         {formatTimestamp(entry.timeTouchedMs)}
       </span>
     </Row>
@@ -241,7 +274,8 @@ function filterWorkshopEntries(
   );
 }
 
-function formatTimestamp(ms: number): string {
-  if (ms === 0) return '—';
-  return new Date(ms).toLocaleString();
+const timestamp = new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'medium' });
+
+function formatTimestamp(ms: number | null): string {
+  return ms === null ? '—' : timestamp.format(ms);
 }
