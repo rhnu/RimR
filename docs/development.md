@@ -133,7 +133,9 @@ current 仓储只读写当前命名空间。legacy 只解码旧配置、旧库�
 
 ## 质量检查
 
-工作中运行改动范围内的检查。前端改动：
+日常按改动范围选择检查，覆盖受影响的模块、调用方和依赖。只读调查无需运行项目检查。仅修改 Markdown 时只检查改动的文档。
+
+前端按需检查格式、lint、类型和相关单元测试。可向 `pnpm test` 传入测试文件路径。以下命令覆盖整个前端。
 
 ```powershell
 pnpm fmt:check
@@ -142,7 +144,7 @@ pnpm typecheck
 pnpm test
 ```
 
-Rust 改动：
+Rust 局部改动可用 `cargo check -p <包名> --locked` 和 `cargo test -p <包名> --locked --lib <测试名过滤词>`，并按影响范围执行 Rusteward 格式和 lint 检查。跨包改动需要检查整个 workspace 时使用以下命令。
 
 ```powershell
 cargo check --workspace --locked
@@ -153,7 +155,7 @@ cargo test --workspace --locked
 
 `cargo dev` 来自 Rusteward，开发环境需安装相应工具。Markdown 由项目配置下的 rumdl 检查；修改完成后对改动文件执行 `rumdl check --fix <文件...>`，再检查剩余诊断。`pnpm docs:check` 和 `pnpm docs:fix` 是仓库入口。
 
-结束会话前必须执行完整汇总检查：
+推送或发布前必须对待推送或发布的版本执行完整汇总检查。
 
 ```powershell
 pnpm check
