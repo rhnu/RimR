@@ -31,7 +31,6 @@ export type ModListAction =
   | { type: 'placeInactiveRows'; items: InactivePlacementItem[]; destination: InactivePlacement }
   | { type: 'removeEntry'; entryId: string }
   | { type: 'removeEntries'; entryIds: string[] }
-  | { type: 'removeMissingActiveMods'; packageIds: string[] }
   | { type: 'removeGroupChild'; groupId: string; childId: string }
   | { type: 'setEntryActive'; entryId: string; active: boolean }
   | { type: 'setEntriesActive'; entryIds: string[]; active: boolean }

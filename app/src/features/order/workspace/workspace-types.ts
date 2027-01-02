@@ -119,11 +119,10 @@ export type OrderSync = {
   handleRebuildCatalog: () => void;
   applyGameSync: (result: GameSyncResult) => void;
   applySaveSync: (result: GameSyncResult) => void;
-  applyMissingModRemoval: (packageIds: string[]) => void;
 };
 export type OrderEditActions = {
   setDialog: (dialog: OrderDialog) => void;
-  handleDialogSubmit: (value: string) => void;
+  handleDialogSubmit: (dialog: NonNullable<OrderDialog>, remove?: ReadonlySet<string>) => void;
   addInactiveMod: (mod: ModMetadataDto) => void;
   activateInactiveEntry: (entryId: string) => void;
   activateInactiveChild: (groupId: string, childId: string) => void;

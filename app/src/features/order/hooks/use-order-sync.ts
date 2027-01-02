@@ -40,12 +40,6 @@ export function useOrderSync({
     toast.success(t('toast.syncedFromGame'));
   }
 
-  function applyMissingModRemoval(packageIds: string[]): void {
-    applyDraft({ type: 'removeMissingActiveMods', packageIds });
-    resetSelections();
-    toast.success(t('toast.activeMissingModsRemoved', { count: packageIds.length }));
-  }
-
   function handleRebuildCatalog(): void {
     if (!draft) return;
     const epoch = useWorkspaceStore.getState().epoch;
@@ -86,7 +80,6 @@ export function useOrderSync({
     handleRebuildCatalog,
     applyGameSync,
     applySaveSync,
-    applyMissingModRemoval,
   };
 }
 

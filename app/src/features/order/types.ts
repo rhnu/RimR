@@ -1,5 +1,6 @@
 import type { ModIdentityDto, ModListDto, ModListEntryDto, ModMetadataDto } from '@/commands';
 import type { GameSyncResult, OrderDiff } from '@/domain/mod-list/types';
+import type { MissingMod } from '@/domain/mod-list/missing-entries';
 
 export type Selection =
   | { kind: 'mod'; identity: ModIdentityDto; sourceKey?: string }
@@ -12,7 +13,15 @@ export type OrderRowTarget =
   | { kind: 'mod'; identity: ModIdentityDto }
   | { kind: 'catalog'; mod: ModMetadataDto };
 
-export type OrderDialog =
+export type MissingModsReview = {
+  kind: 'missingMods';
+  entries: MissingMod[];
+  catalogRevision: number;
+};
+
+export type OrderDialog = OrderFormDialog | MissingModsReview | null;
+
+export type OrderFormDialog =
   | {
       kind: 'editAlias';
       identity: ModIdentityDto;
@@ -26,7 +35,6 @@ export type OrderDialog =
   | { kind: 'renameGroup'; entryId: string; value: string }
   | { kind: 'addSeparator'; index: number; value: string }
   | { kind: 'renameSeparator'; entryId: string; value: string }
-  | { kind: 'activeMissingMods'; packageIds: string[]; catalogRevision: number }
   | {
       kind: 'diffConfirm';
       action: 'syncFromGame';
@@ -46,14 +54,7 @@ export type OrderDialog =
       catalogRevision: number;
       diff: OrderDiff;
     }
-  | { kind: 'discardDraft' }
-  | null;
-
-export type OrderDialogWithValue = Extract<Exclude<OrderDialog, null>, { value: string }>;
-
-export function dialogHasValue(dialog: Exclude<OrderDialog, null>): dialog is OrderDialogWithValue {
-  return 'value' in dialog;
-}
+  | { kind: 'discardDraft' };
 
 export function isOrderDialog(
   dialog: { kind: string } | null,

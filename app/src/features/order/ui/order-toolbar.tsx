@@ -3,6 +3,7 @@ import {
   ArrowUp,
   ChevronDown,
   Loader2,
+  PackageSearch,
   Play,
   RefreshCw,
   RotateCcw,
@@ -41,6 +42,7 @@ export type OrderToolbarProps = ComponentProps<typeof ModListSwitcher> & {
   onDiscardDraft: () => void;
   onSyncFromGame: () => void;
   onRebuildCatalog: () => void;
+  onReviewMissingMods?: () => void;
   onLaunch: () => void;
 };
 
@@ -81,6 +83,7 @@ export function OrderToolbar(props: OrderToolbarProps) {
             catalogFetching={props.catalogFetching}
             onSyncFromGame={props.onSyncFromGame}
             onRebuildCatalog={props.onRebuildCatalog}
+            onReviewMissingMods={props.onReviewMissingMods}
           />
           <LaunchGameButton pending={props.launchPending} onLaunch={props.onLaunch} />
         </Row>
@@ -181,12 +184,15 @@ function RefreshMenu({
   catalogFetching,
   onSyncFromGame,
   onRebuildCatalog,
-}: {
-  activeListFetching: boolean;
-  catalogFetching: boolean;
-  onSyncFromGame: () => void;
-  onRebuildCatalog: () => void;
-}) {
+  onReviewMissingMods,
+}: Pick<
+  OrderToolbarProps,
+  | 'activeListFetching'
+  | 'catalogFetching'
+  | 'onSyncFromGame'
+  | 'onRebuildCatalog'
+  | 'onReviewMissingMods'
+>) {
   const { t } = useTranslation();
   return (
     <DropdownMenu>
@@ -220,6 +226,12 @@ function RefreshMenu({
           <RotateCcw className="size-4" />
           {t('order.rescanCatalog')}
         </DropdownMenuItem>
+        {onReviewMissingMods ? (
+          <DropdownMenuItem onSelect={onReviewMissingMods} className="h-7 gap-2 px-2 text-xs">
+            <PackageSearch className="size-4" />
+            {t('order.dialog.missingModsTitle')}
+          </DropdownMenuItem>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   );

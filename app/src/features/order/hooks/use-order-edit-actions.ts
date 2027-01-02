@@ -18,7 +18,8 @@ import { createGroupId } from '@/domain/mod-list/ids';
 import { type GameSyncResult, type ModListAction } from '@/domain/mod-list/types';
 import { useCreateGroupFromInactive } from '@/features/order/hooks/use-create-group-from-inactive';
 import { entryIndex } from '@/features/order/dnd-ids';
-import { isOrderDialog, type OrderDialog } from '@/features/order/types';
+import type { OrderDialog } from '@/features/order/types';
+import type { MissingMod } from '@/domain/mod-list/missing-entries';
 import { useOrderDialogStore, type OrderDialogSession } from '@/stores/order-dialog-store';
 import { useOrderDraftStore } from '@/stores/order-draft-store';
 import { queryKeys } from '@/queries/keys';
@@ -28,7 +29,8 @@ import type { MutableRefObject } from 'react';
 
 type UseOrderEditActionsParams = {
   setDialog: (dialog: OrderDialog) => void;
-  draft: ModListDto | null;
+  draft: ModListDto;
+  onResolveMissingMods: (entries: MissingMod[], remove: ReadonlySet<string>) => void;
   selectedEntryIds: Set<string>;
   inactiveModsForNewGroup: ModMetadataDto[];
   modByPackageId: Map<string, ModMetadataDto>;
@@ -39,7 +41,6 @@ type UseOrderEditActionsParams = {
   onApplyGameSync: (result: GameSyncResult) => void;
   onApplySaveSync: (result: GameSyncResult) => void;
   onApplyToGame: (modList: ModListDto) => void;
-  onRemoveMissingMods: (packageIds: string[]) => void;
   onDiscardDraft: () => void;
 };
 
@@ -56,7 +57,7 @@ export function useOrderEditActions({
   onApplyGameSync,
   onApplySaveSync,
   onApplyToGame,
-  onRemoveMissingMods,
+  onResolveMissingMods,
   onDiscardDraft,
 }: UseOrderEditActionsParams): OrderEditActions {
   const { t } = useTranslation();
@@ -78,25 +79,31 @@ export function useOrderEditActions({
     selectedEntryIds,
   });
 
-  function handleDialogSubmit(value: string): void {
-    const { dialog, sessionAtOpen } = useOrderDialogStore.getState();
-    if (!isOrderDialog(dialog)) return;
-    if (!isPreviewCurrent(client, dialog, sessionAtOpen)) {
+  function handleDialogSubmit(
+    dialog: NonNullable<OrderDialog>,
+    remove: ReadonlySet<string> = new Set(),
+  ): void {
+    const current = useOrderDialogStore.getState();
+    if (current.dialog !== dialog) return;
+    if (!isPreviewCurrent(client, dialog, current.sessionAtOpen)) {
       setDialog(null);
       toast.info(t('order.previewExpired'));
       return;
     }
-    submitOrderDialog(dialog, value, {
-      applyDraft,
-      onSaveAlias,
-      onApplyGameSync,
-      onApplySaveSync,
-      onApplyToGame,
-      onRemoveMissingMods,
-      onDiscardDraft,
-      createActiveGroup: handleCreateActiveGroup,
-      createInactiveGroup: handleCreateGroupFromInactive,
-    });
+    if (dialog.kind === 'missingMods') {
+      onResolveMissingMods(dialog.entries, remove);
+    } else {
+      submitOrderDialog(dialog, 'value' in dialog ? dialog.value : '', {
+        applyDraft,
+        onSaveAlias,
+        onApplyGameSync,
+        onApplySaveSync,
+        onApplyToGame,
+        onDiscardDraft,
+        createActiveGroup: handleCreateActiveGroup,
+        createInactiveGroup: handleCreateGroupFromInactive,
+      });
+    }
     setDialog(null);
   }
 
@@ -124,7 +131,7 @@ function isPreviewCurrent(
   dialog: NonNullable<OrderDialog>,
   sessionAtOpen: OrderDialogSession | null,
 ): boolean {
-  if (dialog.kind !== 'diffConfirm' && dialog.kind !== 'activeMissingMods') return true;
+  if (dialog.kind !== 'diffConfirm' && dialog.kind !== 'missingMods') return true;
   const { epoch, library } = readCurrentLibrary(client);
   const currentDraft = useOrderDraftStore.getState().draft;
   if (
@@ -138,7 +145,7 @@ function isPreviewCurrent(
   return (
     catalog?.fetchStatus === 'idle' &&
     catalog.dataUpdatedAt === dialog.catalogRevision &&
-    (dialog.kind !== 'activeMissingMods' || catalog.status === 'success')
+    (dialog.kind !== 'missingMods' || catalog.status === 'success')
   );
 }
 

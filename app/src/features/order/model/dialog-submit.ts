@@ -2,7 +2,7 @@ import type { ModIdentityDto, ModListDto } from '@/commands';
 import { separatorEntry } from '@/domain/mod-list/entries';
 import { createSeparatorId } from '@/domain/mod-list/ids';
 import type { GameSyncResult, ModListAction } from '@/domain/mod-list/types';
-import type { OrderDialog } from '@/features/order/types';
+import type { OrderFormDialog } from '@/features/order/types';
 
 export type DialogSubmitActions = {
   applyDraft: (action: ModListAction) => void;
@@ -10,14 +10,13 @@ export type DialogSubmitActions = {
   onApplyGameSync: (result: GameSyncResult) => void;
   onApplySaveSync: (result: GameSyncResult) => void;
   onApplyToGame: (modList: ModListDto) => void;
-  onRemoveMissingMods: (packageIds: string[]) => void;
   onDiscardDraft: () => void;
   createActiveGroup: (name: string) => void;
   createInactiveGroup: (name: string) => void;
 };
 
 export function submitOrderDialog(
-  dialog: Exclude<OrderDialog, null>,
+  dialog: OrderFormDialog,
   value: string,
   actions: DialogSubmitActions,
 ): void {
@@ -56,9 +55,6 @@ export function submitOrderDialog(
       if (trimmed)
         actions.applyDraft({ type: 'renameSeparator', entryId: dialog.entryId, title: trimmed });
       break;
-    case 'activeMissingMods':
-      actions.onRemoveMissingMods(dialog.packageIds);
-      break;
     case 'diffConfirm':
       submitDiffConfirmDialog(dialog, actions);
       break;
@@ -69,7 +65,7 @@ export function submitOrderDialog(
 }
 
 function submitDiffConfirmDialog(
-  dialog: Extract<Exclude<OrderDialog, null>, { kind: 'diffConfirm' }>,
+  dialog: Extract<OrderFormDialog, { kind: 'diffConfirm' }>,
   actions: DialogSubmitActions,
 ): void {
   if (dialog.action === 'syncFromGame') {

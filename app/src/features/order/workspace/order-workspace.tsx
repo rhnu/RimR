@@ -52,12 +52,12 @@ export function OrderWorkspace({ data, library, draftState }: OrderWorkspaceProp
   );
   const { diagnosticReport, workshopCopy, workshopUnsubscribe, hasOpenDialog } =
     useWorkspaceReports(data, derived, validation.phase);
-  const { commands, sync, edit, onApply } = useWorkspaceEditing(
+  const { edit, ...toolbarActions } = useWorkspaceEditing(
     data,
+    library,
     draftState,
     derived,
     selection,
-    aliases,
     hasOpenDialog,
   );
   const { modByPackageId, modByCatalogKey } = derived;
@@ -72,9 +72,7 @@ export function OrderWorkspace({ data, library, draftState }: OrderWorkspaceProp
           draftState={draftState}
           validation={diagnosticReport.summaryProps}
           differsFromGame={derived.differsFromGame}
-          commands={commands}
-          sync={sync}
-          onApply={onApply}
+          {...toolbarActions}
         />
       }
       metadata={
@@ -109,6 +107,7 @@ export function OrderWorkspace({ data, library, draftState }: OrderWorkspaceProp
         <>
           <OrderWorkspaceDialog
             modByPackageId={modByPackageId}
+            aliases={aliases}
             onSubmit={edit.handleDialogSubmit}
           />
           {diagnosticReport.dialog}
@@ -197,23 +196,23 @@ function useWorkspaceOrder(
 
 function useWorkspaceEditing(
   data: OrderWorkspaceData,
+  library: LibraryDto,
   draftState: OrderWorkspaceProps['draftState'],
   derived: ReturnType<typeof useWorkspaceOrder>['derived'],
   selection: ReturnType<typeof useWorkspaceOrder>['selection'],
-  aliases: LibraryDto['settings']['aliases'],
   hasWorkspaceDialog: boolean,
 ) {
   const { draft, applyDraft } = draftState;
   const hasOpenDialog = useOrderDialogStore((state) => state.dialog !== null);
-  useAutoMissingModsPrompt({
-    listId: draft.id,
-    projection: derived.applyProjection,
+  const { onReviewMissingMods, onResolveMissingMods } = useAutoMissingModsPrompt({
+    library,
+    draft,
+    installed: derived.modByPackageId,
     catalogRevision:
-      data.scan.isError || data.scan.fetchStatus !== 'idle' || derived.mods.length === 0
-        ? null
-        : data.scan.dataUpdatedAt,
+      data.scan.isError || data.scan.fetchStatus !== 'idle' ? null : data.scan.dataUpdatedAt,
     hasOpenDialog: hasOpenDialog || hasWorkspaceDialog,
-    setDialog,
+    applyDraft,
+    resetSelections: selection.resetSelections,
   });
   const commands = useOrderCommands(draft);
   const sync = useControllerSync(data, draftState, selection, setDialog);
@@ -224,17 +223,17 @@ function useWorkspaceEditing(
     selectedEntryIds: selection.selectedEntryIds,
     inactiveModsForNewGroup: selection.inactiveModsForNewGroup,
     modByPackageId: derived.modByPackageId,
-    aliases,
+    aliases: library.settings.aliases,
+    onResolveMissingMods,
     applyDraft,
     resetSelections: selection.resetSelections,
     onSaveAlias: commands.handleSaveAlias,
     onApplyGameSync: sync.applyGameSync,
     onApplySaveSync: sync.applySaveSync,
     onApplyToGame: commands.handleApply,
-    onRemoveMissingMods: sync.applyMissingModRemoval,
     onDiscardDraft: draftState.resetToBaseline,
   });
-  return { commands, sync, edit, onApply };
+  return { commands, sync, edit, onApply, onReviewMissingMods };
 }
 
 function setDialog(dialog: OrderDialog) {
@@ -252,12 +251,14 @@ function WorkspaceToolbar({
   sync,
   differsFromGame,
   onApply,
+  onReviewMissingMods,
 }: OrderWorkspaceProps & {
   validation: ComponentProps<typeof OrderToolbar>['validation'];
   commands: ReturnType<typeof useOrderCommands>;
   sync: ReturnType<typeof useControllerSync>;
   differsFromGame: boolean;
   onApply: () => void;
+  onReviewMissingMods?: () => void;
 }) {
   const launch = useLaunchGame();
   return (
@@ -280,6 +281,7 @@ function WorkspaceToolbar({
       onDiscardDraft={() => setDialog({ kind: 'discardDraft' })}
       onSyncFromGame={sync.handleSyncFromGame}
       onRebuildCatalog={sync.handleRebuildCatalog}
+      onReviewMissingMods={onReviewMissingMods}
       onLaunch={() => launch.mutate()}
     />
   );

@@ -14,7 +14,6 @@ function actions(): DialogSubmitActions {
     onApplyGameSync: vi.fn<DialogSubmitActions['onApplyGameSync']>(),
     onApplySaveSync: vi.fn<DialogSubmitActions['onApplySaveSync']>(),
     onApplyToGame: vi.fn<DialogSubmitActions['onApplyToGame']>(),
-    onRemoveMissingMods: vi.fn<DialogSubmitActions['onRemoveMissingMods']>(),
     onDiscardDraft: vi.fn<DialogSubmitActions['onDiscardDraft']>(),
     createActiveGroup: vi.fn<DialogSubmitActions['createActiveGroup']>(),
     createInactiveGroup: vi.fn<DialogSubmitActions['createInactiveGroup']>(),

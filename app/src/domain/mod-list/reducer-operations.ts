@@ -64,11 +64,17 @@ export function newLoadableMods(modList: ModListDto, mods: ModMetadataDto[]) {
 }
 
 export function removeEntries(modList: ModListDto, entryIds: string[]): ModListDto {
+  // Top-level entries and group children share the same ID namespace.
   const selected = new Set(entryIds);
-  return normalizeModList({
+  const keep = (entry: { id: string }) => !selected.has(entry.id);
+  return {
     ...modList,
-    entries: modList.entries.filter((entry) => !selected.has(entry.id)),
-  });
+    entries: modList.entries
+      .filter(keep)
+      .map((entry) =>
+        entry.kind === 'group' ? { ...entry, entries: entry.entries.filter(keep) } : entry,
+      ),
+  };
 }
 
 export function removeGroupChild(

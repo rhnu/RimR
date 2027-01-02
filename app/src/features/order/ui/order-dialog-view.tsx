@@ -10,8 +10,7 @@ import {
 import { DialogForm } from '@/components/ui/dialog-form';
 import { Input } from '@/components/ui/input';
 import { OrderDiffBody } from '@/features/order/ui/order-diff-view';
-import type { OrderDiff } from '@/domain/mod-list/types';
-import { dialogHasValue, type OrderDialog } from '@/features/order/types';
+import type { OrderFormDialog } from '@/features/order/types';
 
 export function OrderDialogView({
   dialog,
@@ -20,9 +19,9 @@ export function OrderDialogView({
   onClose,
   onValueChange,
 }: {
-  dialog: OrderDialog;
+  dialog: OrderFormDialog | null;
   modByPackageId: Map<string, ModMetadataDto>;
-  onSubmit: (value: string) => void;
+  onSubmit: (dialog: OrderFormDialog) => void;
   onClose: () => void;
   onValueChange: (value: string) => void;
 }) {
@@ -42,16 +41,16 @@ export function OrderDialogView({
         <DialogForm
           className="flex-1"
           onCancel={onClose}
-          onSubmit={() => onSubmit(dialog && dialogHasValue(dialog) ? dialog.value : '')}
+          onSubmit={() => dialog && onSubmit(dialog)}
           submitLabel={t(model?.submitLabelKey ?? 'common.save')}
-          submitVariant={model?.submitVariant}
-          submitDisabled={model?.submitDisabled}
         >
           <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
-            {dialog && dialogHasValue(dialog) ? (
+            {dialog && 'value' in dialog ? (
               <Input value={dialog.value} onChange={(event) => onValueChange(event.target.value)} />
             ) : null}
-            {model ? <DialogBodyView body={model.body} modByPackageId={modByPackageId} /> : null}
+            {dialog?.kind === 'diffConfirm' ? (
+              <OrderDiffBody diff={dialog.diff} modByPackageId={modByPackageId} />
+            ) : null}
           </div>
         </DialogForm>
       </DialogContent>
@@ -60,66 +59,39 @@ export function OrderDialogView({
 }
 
 type DialogTitleKey =
-  | 'order.dialog.newModListTitle'
-  | 'order.dialog.renameModListTitle'
-  | 'order.dialog.saveAsModListTitle'
-  | 'order.dialog.deleteModListTitle'
   | 'order.dialog.editAliasTitle'
   | 'order.dialog.createGroupTitle'
   | 'order.dialog.renameGroupTitle'
   | 'order.dialog.addSeparatorTitle'
   | 'order.dialog.renameSeparatorTitle'
-  | 'order.dialog.activeMissingModsTitle'
   | 'order.dialog.syncFromGameTitle'
   | 'order.dialog.syncFromSaveTitle'
   | 'order.dialog.applyToGameTitle'
   | 'order.dialog.discardDraftTitle';
 
 type DialogDescriptionKey =
-  | 'order.dialog.deleteModListDesc'
-  | 'order.dialog.activeMissingModsDesc'
   | 'order.dialog.syncFromGameDesc'
   | 'order.dialog.syncFromSaveDesc'
   | 'order.dialog.applyToGameDesc'
   | 'order.dialog.discardDraftDesc'
-  | 'order.dialog.saveAsModListDesc'
   | 'order.dialog.editDesc';
 
 type DialogSubmitLabelKey =
-  | 'common.delete'
   | 'common.save'
   | 'order.apply'
   | 'order.discardDraft'
-  | 'order.removeMissingMods'
   | 'order.syncFromGame'
   | 'order.syncFromSave';
 
-type DialogBody =
-  | { kind: 'none' }
-  | { kind: 'missingPackages'; packageIds: string[] }
-  | { kind: 'diff'; diff: OrderDiff };
-
-type OrderDialogViewModel = {
-  titleKey: DialogTitleKey;
-  descriptionKey: DialogDescriptionKey;
-  body: DialogBody;
-  submitLabelKey: DialogSubmitLabelKey;
-  submitVariant: 'default' | 'destructive';
-  submitDisabled: boolean;
-};
-
-export function getOrderDialogViewModel(dialog: Exclude<OrderDialog, null>): OrderDialogViewModel {
+function getOrderDialogViewModel(dialog: OrderFormDialog) {
   return {
     titleKey: dialogTitleKey(dialog),
     descriptionKey: dialogDescriptionKey(dialog),
-    body: dialogBody(dialog),
     submitLabelKey: dialogSubmitLabelKey(dialog),
-    submitVariant: dialog.kind === 'activeMissingMods' ? 'destructive' : 'default',
-    submitDisabled: false,
   };
 }
 
-function dialogTitleKey(dialog: Exclude<OrderDialog, null>): DialogTitleKey {
+function dialogTitleKey(dialog: OrderFormDialog): DialogTitleKey {
   switch (dialog.kind) {
     case 'editAlias':
       return 'order.dialog.editAliasTitle';
@@ -132,8 +104,6 @@ function dialogTitleKey(dialog: Exclude<OrderDialog, null>): DialogTitleKey {
       return 'order.dialog.addSeparatorTitle';
     case 'renameSeparator':
       return 'order.dialog.renameSeparatorTitle';
-    case 'activeMissingMods':
-      return 'order.dialog.activeMissingModsTitle';
     case 'diffConfirm':
       return dialog.action === 'syncFromGame'
         ? 'order.dialog.syncFromGameTitle'
@@ -145,10 +115,8 @@ function dialogTitleKey(dialog: Exclude<OrderDialog, null>): DialogTitleKey {
   }
 }
 
-function dialogDescriptionKey(dialog: Exclude<OrderDialog, null>): DialogDescriptionKey {
+function dialogDescriptionKey(dialog: OrderFormDialog): DialogDescriptionKey {
   switch (dialog.kind) {
-    case 'activeMissingMods':
-      return 'order.dialog.activeMissingModsDesc';
     case 'diffConfirm':
       return dialog.action === 'syncFromGame'
         ? 'order.dialog.syncFromGameDesc'
@@ -162,10 +130,8 @@ function dialogDescriptionKey(dialog: Exclude<OrderDialog, null>): DialogDescrip
   }
 }
 
-function dialogSubmitLabelKey(dialog: Exclude<OrderDialog, null>): DialogSubmitLabelKey {
+function dialogSubmitLabelKey(dialog: OrderFormDialog): DialogSubmitLabelKey {
   switch (dialog.kind) {
-    case 'activeMissingMods':
-      return 'order.removeMissingMods';
     case 'diffConfirm':
       return dialog.action === 'syncFromGame'
         ? 'order.syncFromGame'
@@ -177,44 +143,4 @@ function dialogSubmitLabelKey(dialog: Exclude<OrderDialog, null>): DialogSubmitL
     default:
       return 'common.save';
   }
-}
-
-function dialogBody(dialog: Exclude<OrderDialog, null>): DialogBody {
-  switch (dialog.kind) {
-    case 'activeMissingMods':
-      return { kind: 'missingPackages', packageIds: dialog.packageIds };
-    case 'diffConfirm':
-      return { kind: 'diff', diff: dialog.diff };
-    default:
-      return { kind: 'none' };
-  }
-}
-
-function DialogBodyView({
-  body,
-  modByPackageId,
-}: {
-  body: DialogBody;
-  modByPackageId: Map<string, ModMetadataDto>;
-}) {
-  switch (body.kind) {
-    case 'missingPackages':
-      return <MissingPackageList packageIds={body.packageIds} />;
-    case 'diff':
-      return <OrderDiffBody diff={body.diff} modByPackageId={modByPackageId} />;
-    case 'none':
-      return null;
-  }
-}
-
-function MissingPackageList({ packageIds }: { packageIds: string[] }) {
-  return (
-    <div className="max-h-48 overflow-auto border border-border text-xs">
-      {packageIds.map((packageId) => (
-        <div key={packageId} className="border-b border-border px-2 py-1 font-mono last:border-b-0">
-          {packageId}
-        </div>
-      ))}
-    </div>
-  );
 }
