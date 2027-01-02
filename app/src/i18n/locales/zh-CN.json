@@ -626,7 +626,7 @@
     "dormant": "当前未命中",
     "selectFiltered": "选择筛选结果",
     "restoreSelected": "恢复所选（{{count}}）",
-    "exportDescription": "导出别名和标签。可选择同时包含个人诊断忽略规则。",
+    "exportDescription": "导出别名和标签。可同时导出诊断忽略规则，绑定本机安装来源的规则除外。",
     "includeExport": "包含诊断忽略规则",
     "export": "导出",
     "types": {

@@ -22,7 +22,7 @@ fn equal_or_nested_mod_roots_are_rejected() {
 
 #[test]
 fn invalidating_the_copied_catalog_preserves_loaded_game_configuration() {
-    let app = AppState::with_config(None, AppConfig::default(), None, None, false);
+    let app = AppState::with_config(None, AppConfig::default(), None);
     let mut state = app.write_state().unwrap();
     let config = ModsConfig {
         version: "1.7".into(),

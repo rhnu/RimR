@@ -75,14 +75,13 @@ function selectedDiagnosticTarget(
   view: ReturnType<typeof deriveSelection> | null,
   selection: Selection,
 ): OrderDiagnosticTarget | null {
-  if (selection?.kind === 'mod' && selection.sourceKey && view?.selectedMod) {
-    return { kind: 'catalog', mod: view.selectedMod };
+  if (selection?.kind === 'mod' && selection.sourceKey) {
+    return view?.selectedMod
+      ? { kind: 'catalog', mod: view.selectedMod }
+      : { kind: 'source', identity: { ...selection.identity, sourceKey: selection.sourceKey } };
   }
   if (view?.selectedModIdentity) {
-    return {
-      kind: selection?.kind === 'mod' && selection.sourceKey ? 'source' : 'mod',
-      identity: view.selectedModIdentity,
-    };
+    return { kind: 'mod', identity: view.selectedModIdentity };
   }
   return view?.selectedEntry ? { kind: 'entry', entry: view.selectedEntry } : null;
 }

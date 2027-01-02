@@ -46,16 +46,6 @@ pub struct PathsConfig {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(rename_all = "camelCase")]
-pub struct UiConfig {
-    #[serde(default)]
-    pub theme: Option<Theme>,
-    #[serde(default)]
-    pub locale: Option<Locale>,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(rename_all = "camelCase")]
 pub struct AppConfig {
     #[serde(default)]
     pub paths: PathsConfig,
@@ -65,14 +55,6 @@ pub struct AppConfig {
 #[serde(tag = "status", rename_all = "camelCase")]
 #[ts(rename_all = "camelCase")]
 pub enum BootstrapStatusDto {
-    Ready {
-        config: AppConfig,
-        #[serde(rename = "importedPreferences")]
-        #[ts(rename = "importedPreferences")]
-        imported_preferences: Option<UiConfig>,
-        migrated: bool,
-    },
-    RecoveryRequired {
-        error: crate::error::CommandError,
-    },
+    Ready { config: AppConfig },
+    RecoveryRequired { error: crate::error::CommandError },
 }

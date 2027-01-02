@@ -5,21 +5,22 @@ import type {
   ModIdentityDto,
   ModMetadataDto,
 } from '@/commands';
-import { entryDiagnosticTargets, type DiagnosticState } from '@/domain/diagnostics/suppression';
 import {
-  displayName,
-  identityForMod,
-  labelForIdentity,
-  resolveSourceKey,
-} from '@/domain/mods/identity';
+  entryDiagnosticTargets,
+  type DiagnosticState,
+  type DiagnosticSubject,
+} from '@/domain/diagnostics/suppression';
+import { displayName, labelForIdentity, resolveSourceKey } from '@/domain/mods/identity';
 import type { OrderRowTarget } from '../types';
 
-export type OrderDiagnosticTarget = OrderRowTarget | { kind: 'source'; identity: ModIdentityDto };
+export type OrderDiagnosticTarget =
+  | OrderRowTarget
+  | { kind: 'source'; identity: DiagnosticSubject };
 
 export type OrderDiagnosticScope =
-  | { kind: 'mod'; name: string; identities: [ModIdentityDto] }
-  | { kind: 'selection'; identities: ModIdentityDto[] }
-  | { kind: 'group'; name: string; identities: ModIdentityDto[] };
+  | { kind: 'mod'; name: string; identities: [DiagnosticSubject] }
+  | { kind: 'selection'; identities: DiagnosticSubject[] }
+  | { kind: 'group'; name: string; identities: DiagnosticSubject[] };
 
 export type DiagnosticIgnoreShortcut = {
   code: DiagnosticCodeDto;
@@ -37,7 +38,7 @@ export function createDiagnosticTargets(
     }));
   }
 
-  function identitiesFor(target: OrderDiagnosticTarget): ModIdentityDto[] {
+  function identitiesFor(target: OrderDiagnosticTarget): DiagnosticSubject[] {
     if (target.kind === 'catalog') return [diagnosticIdentity(target.mod)];
     if (target.kind === 'source') return [target.identity];
     return installedIdentities(
@@ -99,6 +100,6 @@ export function createDiagnosticTargets(
   };
 }
 
-function diagnosticIdentity(mod: ModMetadataDto): ModIdentityDto {
-  return { ...identityForMod(mod), packageId: mod.loadId ?? mod.packageId };
+function diagnosticIdentity(mod: ModMetadataDto): DiagnosticSubject {
+  return { packageId: mod.loadId ?? mod.packageId, sourceKey: mod.sourceKey };
 }

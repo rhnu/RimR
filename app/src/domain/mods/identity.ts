@@ -38,12 +38,7 @@ export function baseLabelForIdentity(
 }
 
 export function identityForMod(mod: ModMetadataDto): ModIdentityDto {
-  return {
-    packageId: normalizePackageId(mod.packageId),
-    sourceKind: mod.sourceKind,
-    sourceKey: mod.sourceKey,
-    steamAppId: mod.steamAppId,
-  };
+  return { packageId: normalizePackageId(mod.packageId) };
 }
 
 /** Converts a list loading ID into the logical identity used by aliases and tags. */
@@ -102,22 +97,14 @@ export function upsertAlias(
   const next = aliases.filter((alias) => !identityMatches(alias.identity, identity));
   if (displayAlias) {
     next.push({
-      identity: { ...identity, packageId: normalizePackageId(identity.packageId) },
+      identity: { packageId: normalizePackageId(identity.packageId) },
       displayAlias,
     });
   }
   return next;
 }
 
-/**
- * Two identities refer to the same mod when their package ids match.
- *
- * The source fields are provenance hints captured when the entry was created.
- * `sourceKey` in particular is a host path that changes when a mod moves
- * between the Workshop and local folders, when the game is reinstalled, or
- * when a folder is renamed — keying on it detached aliases and tags from
- * their mod.
- */
+/** Aliases and tags belong to the logical package across installations. */
 export function identityMatches(a: ModIdentityDto, b: ModIdentityDto): boolean {
   return normalizePackageId(a.packageId) === normalizePackageId(b.packageId);
 }

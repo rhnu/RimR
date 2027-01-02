@@ -636,7 +636,7 @@
     "dormant": "Not currently matching",
     "selectFiltered": "Select filtered items",
     "restoreSelected": "Restore selected ({{count}})",
-    "exportDescription": "Export aliases and tags. You can also include rules for ignored diagnostics.",
+    "exportDescription": "Export aliases and tags. You can include diagnostic ignore rules, except those tied to installations on this computer.",
     "includeExport": "Include rules for ignored diagnostics",
     "export": "Export",
     "types": {

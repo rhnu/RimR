@@ -23,7 +23,6 @@ export function normalizeModList(modList: ModListDto): ModListDto {
     return true;
   };
   const identity = (value: ModIdentityDto): ModIdentityDto => ({
-    ...value,
     packageId: normalizePackageId(value.packageId),
   });
   const entries = modList.entries.flatMap((entry): ModListEntryDto[] => {
@@ -46,23 +45,6 @@ export function normalizeModList(modList: ModListDto): ModListDto {
     ];
   });
   return { ...modList, entries };
-}
-
-export function collectIdentityByPackage(entries: ModListEntryDto[]): Map<string, ModIdentityDto> {
-  const identities = new Map<string, ModIdentityDto>();
-  for (const entry of entries) {
-    const candidates =
-      entry.kind === 'mod'
-        ? [entry.identity]
-        : entry.kind === 'group'
-          ? entry.entries.map((child) => child.identity)
-          : [];
-    for (const identity of candidates) {
-      const key = normalizePackageId(identity.packageId);
-      if (!identities.has(key)) identities.set(key, identity);
-    }
-  }
-  return identities;
 }
 
 export function activeModsKey(activeMods: string[]): string {

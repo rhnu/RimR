@@ -18,6 +18,9 @@ export type ValidationSummary = {
 
 export type DiagnosticItem = { diagnostic: DiagnosticDto; ignored: boolean };
 
+/** Diagnostic subjects can identify a physical installation from the current scan. */
+export type DiagnosticSubject = { packageId: string; sourceKey?: string | null };
+
 /** One projection drives counters, row icons and reports without altering raw diagnostics. */
 export function deriveDiagnosticState(
   scanDiagnostics: readonly DiagnosticDto[],
@@ -69,7 +72,7 @@ export function deriveDiagnosticState(
   return {
     diagnostics,
     validationSummary,
-    forTargets: (identities: readonly ModIdentityDto[]) => findForKeys(targetKeys(identities)),
+    forTargets: (subjects: readonly DiagnosticSubject[]) => findForKeys(targetKeys(subjects)),
   };
 }
 
@@ -111,9 +114,9 @@ export function collectDiagnostics(
   ]);
 }
 
-function targetKeys(identities: readonly ModIdentityDto[]): Set<string> {
+function targetKeys(subjects: readonly DiagnosticSubject[]): Set<string> {
   return new Set(
-    identities.flatMap(({ packageId, sourceKey }) => matchKeys([packageId], [], sourceKey)),
+    subjects.flatMap(({ packageId, sourceKey }) => matchKeys([packageId], [], sourceKey)),
   );
 }
 

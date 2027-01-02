@@ -23,8 +23,8 @@ it('resolves the explicit Workshop loading ID and shares the logical local alias
   });
   const catalog = modsByLoadId([workshop, local]);
   const aliases = [{ identity: { packageId: logicalId }, displayAlias: 'Shared' }];
-  const ordinaryEntry = { packageId: logicalId, sourceKey: workshop.sourceKey };
-  const explicitEntry = { packageId: workshopLoadId, sourceKey: local.sourceKey };
+  const ordinaryEntry = { packageId: logicalId };
+  const explicitEntry = { packageId: workshopLoadId };
   expect(resolveInstalledMod(ordinaryEntry, catalog)).toBe(local);
   expect(resolveInstalledMod(explicitEntry, catalog)).toBe(workshop);
   expect(logicalIdentity(explicitEntry, catalog).packageId).toBe(logicalId);
@@ -43,7 +43,7 @@ it('resolves the explicit Workshop loading ID and shares the logical local alias
 it('does not derive a physical source key from an ambiguous loading ID', () => {
   const candidate = mod('example.mod', 'Candidate', { candidateLoadId: 'example.mod' });
   const catalog = modsByLoadId([candidate]);
-  const entry = { packageId: candidate.packageId, sourceKey: 'previous-choice' };
+  const entry = { packageId: candidate.packageId };
   expect(resolveInstalledMod(entry, catalog)).toBe(candidate);
   expect(resolveSourceKey(entry, catalog)).toBeNull();
 });
@@ -66,90 +66,43 @@ describe('identity base labels', () => {
   it('resolves base label from a package id map', () => {
     const foo = mod('foo.bar', 'Foo Bar');
     const modByPackageId = new Map([['foo.bar', foo]]);
-    expect(
-      baseLabelForIdentity(
-        {
-          packageId: 'foo.bar',
-          sourceKind: 'local',
-          sourceKey: 'local:foo.bar',
-          steamAppId: null,
-        },
-        modByPackageId,
-      ),
-    ).toBe('Foo Bar');
+    expect(baseLabelForIdentity({ packageId: 'foo.bar' }, modByPackageId)).toBe('Foo Bar');
   });
 
   it('falls back to package id when mod is not in the map', () => {
-    expect(
-      baseLabelForIdentity(
-        {
-          packageId: 'missing.mod',
-          sourceKind: 'local',
-          sourceKey: 'local:missing.mod',
-          steamAppId: null,
-        },
-        new Map(),
-      ),
-    ).toBe('missing.mod');
+    expect(baseLabelForIdentity({ packageId: 'missing.mod' }, new Map())).toBe('missing.mod');
   });
 });
 
 describe('identityMatches', () => {
-  const workshop = {
-    packageId: 'foo.bar',
-    sourceKind: 'workshop' as const,
-    sourceKey: 'C:/steamapps/workshop/content/294100/12345',
-    steamAppId: 12345,
-  };
-  const local = {
-    packageId: 'foo.bar',
-    sourceKind: 'local' as const,
-    sourceKey: 'C:/RimWorld/Mods/FooBar',
-    steamAppId: null,
-  };
+  const local = identityForMod(mod('foo.bar', 'Local'));
 
   it('survives a workshop mod being replaced by a local copy', () => {
+    const workshop = identityForMod(
+      mod('foo.bar', 'Workshop', { sourceKind: 'workshop', sourceKey: 'workshop:12345' }),
+    );
     expect(identityMatches(workshop, local)).toBe(true);
   });
 
-  it('survives the mod folder moving', () => {
-    expect(identityMatches(local, { ...local, sourceKey: 'D:/Games/RimWorld/Mods/FooBar' })).toBe(
-      true,
-    );
-  });
-
   it('ignores package id case and surrounding whitespace', () => {
-    expect(identityMatches(local, { ...local, packageId: '  Foo.Bar  ' })).toBe(true);
+    expect(identityMatches(local, { packageId: '  Foo.Bar  ' })).toBe(true);
   });
 
   it('still distinguishes different mods', () => {
-    expect(identityMatches(local, { ...local, packageId: 'other.mod' })).toBe(false);
+    expect(identityMatches(local, { packageId: 'other.mod' })).toBe(false);
   });
 });
 
 describe('resolveSourceKey', () => {
-  it('prefers the live catalog over the stored hint', () => {
+  it('resolves the source from the live catalog', () => {
     const installed = mod('foo.bar', 'Foo Bar', { sourceKey: 'D:/Mods/FooBar' });
-    expect(
-      resolveSourceKey(
-        {
-          packageId: 'foo.bar',
-          sourceKind: 'workshop',
-          sourceKey: 'C:/stale/workshop/path',
-          steamAppId: 12345,
-        },
-        new Map([['foo.bar', installed]]),
-      ),
-    ).toBe('D:/Mods/FooBar');
+    expect(resolveSourceKey({ packageId: 'foo.bar' }, modsByLoadId([installed]))).toBe(
+      'D:/Mods/FooBar',
+    );
   });
 
   it('returns null for a mod that is no longer installed', () => {
-    expect(
-      resolveSourceKey(
-        { packageId: 'gone.mod', sourceKind: 'local', sourceKey: 'C:/old', steamAppId: null },
-        new Map(),
-      ),
-    ).toBeNull();
+    expect(resolveSourceKey({ packageId: 'gone.mod' }, new Map())).toBeNull();
   });
 });
 
@@ -160,5 +113,5 @@ it('resolves a saved local mod to its renamed folder in the rebuilt catalog', ()
   const catalog = modsByLoadId([renamed]);
 
   expect(resolveInstalledMod(savedIdentity, catalog)?.sourceKey).toBe('C:/Mods/FooBar-Renamed');
-  expect(savedIdentity.sourceKey).toBe('C:/Mods/FooBar');
+  expect(identityMatches(savedIdentity, identityForMod(renamed))).toBe(true);
 });

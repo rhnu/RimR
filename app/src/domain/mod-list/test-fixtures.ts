@@ -59,7 +59,7 @@ export function baseEntries(): ModListEntryDto[] {
       kind: 'mod',
       id: 'entry-a',
       active: true,
-      identity: { packageId: 'a.core', sourceKind: 'local', sourceKey: 'local:a.core' },
+      identity: { packageId: 'a.core' },
     },
     { kind: 'separator', id: 'sep-1', title: 'Visual only', note: null, color: '#888888' },
     {

@@ -16,11 +16,11 @@ describe('order model smart search selectors', () => {
     ];
     const modTags: ModTagBindingDto[] = [
       {
-        identity: { packageId: 'a.core', sourceKind: 'local', sourceKey: 'local:a.core' },
+        identity: { packageId: 'a.core' },
         tagIds: ['tag-qol'],
       },
       {
-        identity: { packageId: 'c.extra', sourceKind: 'local', sourceKey: 'local:c.extra' },
+        identity: { packageId: 'c.extra' },
         tagIds: ['tag-qol'],
       },
     ];
@@ -107,7 +107,7 @@ describe('order model smart search selectors', () => {
     const catalogMods = [mod('a.core', 'Core'), mod('b.dep', 'Dependency')];
     const modTags: ModTagBindingDto[] = [
       {
-        identity: { packageId: 'a.core', sourceKind: 'local', sourceKey: 'local:a.core' },
+        identity: { packageId: 'a.core' },
         tagIds: ['tag-qol'],
       },
     ];

@@ -1,10 +1,4 @@
-import type {
-  ModIdentityDto,
-  ModListDto,
-  ModListEntryDto,
-  ModListGroupChildDto,
-  ModMetadataDto,
-} from '@/commands';
+import type { ModListDto, ModListEntryDto, ModListGroupChildDto, ModMetadataDto } from '@/commands';
 
 export type ModEntry = Extract<ModListEntryDto, { kind: 'mod' }>;
 export type GroupEntry = Extract<ModListEntryDto, { kind: 'group' }>;
@@ -131,6 +125,4 @@ export type GameSyncResult = {
   diff: OrderDiff;
 };
 
-export type PackageIdentityMap = Map<string, ModIdentityDto>;
-export type CatalogByPackage = Map<string, ModMetadataDto>;
 export type GroupChild = ModListGroupChildDto;

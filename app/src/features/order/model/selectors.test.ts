@@ -62,11 +62,7 @@ describe('order model render selectors', () => {
   it('filters inactive mods by alias, package metadata, and source key', () => {
     const aliases: DisplayAliasDto[] = [
       {
-        identity: {
-          packageId: 'vanilla.expanded.framework',
-          sourceKind: 'local',
-          sourceKey: 'workshop:1',
-        },
+        identity: { packageId: 'vanilla.expanded.framework' },
         displayAlias: 'VE Framework',
       },
     ];

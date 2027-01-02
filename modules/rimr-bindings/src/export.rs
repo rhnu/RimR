@@ -1,7 +1,7 @@
 use ts_rs::{Config, TS};
 
 use crate::{
-    app_config::{AppConfig, BootstrapStatusDto, Locale, PathsConfig, Theme, UiConfig},
+    app_config::{AppConfig, BootstrapStatusDto, Locale, PathsConfig, Theme},
     dto::{
         ActiveListLoadDto, ApplyModListDto, ApplyModListRequest, CatalogSnapshotDto,
         CleanModsRequest, CommandError, CommandErrorCode, ConfiguredDirectoryKind,
@@ -40,7 +40,6 @@ pub fn generate_typescript() -> String {
     push::<AppConfig>(&cfg, &mut out);
     push::<BootstrapStatusDto>(&cfg, &mut out);
     push::<PathsConfig>(&cfg, &mut out);
-    push::<UiConfig>(&cfg, &mut out);
     push::<Theme>(&cfg, &mut out);
     push::<Locale>(&cfg, &mut out);
     push::<DetectedPaths>(&cfg, &mut out);

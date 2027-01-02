@@ -1,16 +1,10 @@
 import { createEntryId } from './ids';
 import type { EntryIdGenerator } from './types';
 import { normalizePackageId } from '@/domain/mods/identity';
-import { modsByLoadId } from '@/domain/mods/catalog';
-import { modEntryFromChild } from './entries';
-import type { ModListDto, ModListEntryDto, ModMetadataDto } from '@/commands';
+import { modEntryFromChild, modEntryFromLoadId } from './entries';
+import type { ModListDto, ModListEntryDto } from '@/commands';
 import { buildOrderDiff } from '@/domain/mod-list/diff';
-import { modEntryFromPackage } from '@/domain/mod-list/entries';
-import {
-  collectIdentityByPackage,
-  flattenModListEntries,
-  normalizeModList,
-} from '@/domain/mod-list/normalize';
+import { flattenModListEntries, normalizeModList } from '@/domain/mod-list/normalize';
 import type {
   GameSyncResult,
   GroupEntry,
@@ -27,24 +21,14 @@ type SeparatorPlan = {
 export function syncModListFromGame(
   modList: ModListDto,
   gameActiveMods: string[],
-  catalogMods: ModMetadataDto[],
   generate: EntryIdGenerator = createEntryId,
 ): GameSyncResult {
   gameActiveMods = [...new Set(gameActiveMods.map(normalizePackageId))];
-  const catalogByPackage = modsByLoadId(catalogMods);
-  const identityByPackage = collectIdentityByPackage(modList.entries);
   const oldActiveMods = flattenModListEntries(modList.entries);
   const gameSet = new Set(gameActiveMods);
   const gameIndex = new Map(gameActiveMods.map((packageId, index) => [packageId, index]));
   const groups = planGroupPreservation(modList.entries, gameSet, gameIndex);
-  const blocks = buildGameOrderBlocks(
-    gameActiveMods,
-    groups,
-    identityByPackage,
-    catalogByPackage,
-    modList.entries,
-    generate,
-  );
+  const blocks = buildGameOrderBlocks(gameActiveMods, groups, modList.entries, generate);
   const entries = insertSeparatorsAroundBlocks(
     blocks,
     planSeparatorPlacement(modList.entries, gameIndex),
@@ -108,8 +92,6 @@ function planGroupPreservation(
 function buildGameOrderBlocks(
   gameActiveMods: string[],
   groups: ReturnType<typeof planGroupPreservation>,
-  identityByPackage: Parameters<typeof modEntryFromPackage>[1],
-  catalogByPackage: Parameters<typeof modEntryFromPackage>[2],
   existingEntries: ModListEntryDto[],
   generate: EntryIdGenerator,
 ): Array<{ entry: ModListEntryDto; packageIds: string[] }> {
@@ -142,7 +124,7 @@ function buildGameOrderBlocks(
       blocks.push({
         entry: existing.has(packageId)
           ? { ...existing.get(packageId)!, active: true }
-          : modEntryFromPackage(packageId, identityByPackage, catalogByPackage, generate),
+          : modEntryFromLoadId(packageId, generate),
         packageIds: [packageId],
       });
     }

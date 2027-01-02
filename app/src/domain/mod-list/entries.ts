@@ -1,28 +1,22 @@
-import type { ModIdentityDto, ModListEntryDto, ModMetadataDto } from '@/commands';
-import { identityForMod, normalizePackageId, resolveLoadId } from '@/domain/mods/identity';
+import type { ModListEntryDto } from '@/commands';
+import { normalizePackageId } from '@/domain/mods/identity';
 import type { LoadableMod } from '@/domain/mods/catalog';
 import { createEntryId } from './ids';
 import type { EntryIdGenerator, GroupChild, ModEntry } from './types';
 
 export function modEntry(mod: LoadableMod, generate: EntryIdGenerator = createEntryId): ModEntry {
-  return { kind: 'mod', id: generate(), active: true, identity: loadingIdentity(mod) };
+  return modEntryFromLoadId(mod.loadId, generate);
 }
 
-export function modEntryFromPackage(
-  packageId: string,
-  identityByPackage: Map<string, ModIdentityDto>,
-  catalogByPackage: Map<string, ModMetadataDto>,
+export function modEntryFromLoadId(
+  loadId: string,
   generate: EntryIdGenerator = createEntryId,
 ): ModEntry {
-  const key = normalizePackageId(packageId);
-  const mod = resolveLoadId(key, catalogByPackage);
   return {
     kind: 'mod',
     id: generate(),
     active: true,
-    identity: mod
-      ? { ...identityForMod(mod), packageId: key }
-      : (identityByPackage.get(key) ?? { packageId: key }),
+    identity: { packageId: normalizePackageId(loadId) },
   };
 }
 
@@ -39,11 +33,7 @@ export function groupChild(
   mod: LoadableMod,
   generate: EntryIdGenerator = createEntryId,
 ): GroupChild {
-  return { id: generate(), active: true, identity: loadingIdentity(mod) };
-}
-
-function loadingIdentity(mod: LoadableMod): ModIdentityDto {
-  return { ...identityForMod(mod), packageId: normalizePackageId(mod.loadId) };
+  return groupChildFromEntry(modEntry(mod, generate));
 }
 
 export function groupChildFromEntry(entry: ModEntry): GroupChild {

@@ -20,11 +20,7 @@ describe('order model tag filtering', () => {
     const tagDefs: TagDefDto[] = [{ id: 'tag-quality', name: 'Quality' }];
     const modTags: ModTagBindingDto[] = [
       {
-        identity: {
-          packageId: 'vanilla.expanded.framework',
-          sourceKind: 'local',
-          sourceKey: 'workshop:1',
-        },
+        identity: { packageId: 'vanilla.expanded.framework' },
         tagIds: ['tag-quality'],
       },
     ];
@@ -53,19 +49,11 @@ describe('order model tag filtering', () => {
     ];
     const modTags: ModTagBindingDto[] = [
       {
-        identity: {
-          packageId: 'vanilla.expanded.framework',
-          sourceKind: 'local',
-          sourceKey: 'workshop:1',
-        },
+        identity: { packageId: 'vanilla.expanded.framework' },
         tagIds: ['tag-quality'],
       },
       {
-        identity: {
-          packageId: 'owlchemist.wallutilities',
-          sourceKind: 'local',
-          sourceKey: 'workshop:2',
-        },
+        identity: { packageId: 'owlchemist.wallutilities' },
         tagIds: ['tag-cosmetic'],
       },
     ];
@@ -96,7 +84,7 @@ describe('order model tag render rows', () => {
     const modTags: ModTagBindingDto[] = [
       { identity: { packageId: 'missing.mod' }, tagIds: ['tag-q'] },
       {
-        identity: { packageId: 'c.extra', sourceKind: 'local', sourceKey: 'local:c.extra' },
+        identity: { packageId: 'c.extra' },
         tagIds: ['tag-q'],
       },
     ];

@@ -118,6 +118,16 @@ impl From<CoreError> for AppError {
     fn from(error: CoreError) -> Self { core_error(error) }
 }
 
+impl From<rusqlite::Error> for AppError {
+    fn from(error: rusqlite::Error) -> Self {
+        Self::new(
+            AppErrorCode::RecoveryRequired,
+            "library database operation failed",
+        )
+        .with_source(error)
+    }
+}
+
 #[derive(Debug, Error)]
 pub enum SourceError {
     #[error("I/O failure for {source_key}")]
@@ -165,4 +175,8 @@ impl From<rimr_core::IdentityError> for AppError {
     fn from(error: rimr_core::IdentityError) -> Self {
         Self::new(AppErrorCode::PathInvalid, "invalid entity ID").with_source(error)
     }
+}
+
+pub(crate) fn invalid(message: impl Into<String>) -> AppError {
+    AppError::new(AppErrorCode::RecoveryRequired, message)
 }

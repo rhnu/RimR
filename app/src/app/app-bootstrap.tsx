@@ -1,14 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { windowClient, type UiConfig } from '@/commands';
+import { windowClient } from '@/commands';
 import { Button } from '@/components/ui/button';
 import { Splash } from '@/components/splash';
 import { formatRimrError } from '@/commands/errors';
 import { useBootstrapStatus } from '@/queries/app';
 import { queryKeys } from '@/queries/keys';
-import { useLocaleStore } from '@/stores/locale';
-import { useThemeStore } from '@/stores/theme';
 
 export function AppBootstrap({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
@@ -17,7 +15,6 @@ export function AppBootstrap({ children }: { children: ReactNode }) {
   const bootstrap = useBootstrapStatus();
   useEffect(() => {
     if (bootstrap.data?.status !== 'ready') return;
-    adoptImportedPreferences(bootstrap.data.importedPreferences);
     client.setQueryData(queryKeys.appConfig, bootstrap.data.config);
     setPrepared(true);
   }, [bootstrap.data, client]);
@@ -36,17 +33,6 @@ export function AppBootstrap({ children }: { children: ReactNode }) {
   }
   if (!prepared) return <Splash message={t('common.loadingRimr')} className="h-screen" />;
   return children;
-}
-
-/** Existing frontend preferences take precedence over the one-time legacy handoff. */
-function adoptImportedPreferences(preferences: UiConfig | null): void {
-  if (!preferences) return;
-  if (preferences.theme && localStorage.getItem('rimr-theme') === null) {
-    useThemeStore.getState().setTheme(preferences.theme);
-  }
-  if (preferences.locale && localStorage.getItem('rimr-locale') === null) {
-    useLocaleStore.getState().setLocale(preferences.locale);
-  }
 }
 
 function StartupFailure({

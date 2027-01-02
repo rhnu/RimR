@@ -16,14 +16,8 @@ use crate::error::{CommandResult, from_app};
 )]
 pub fn get_bootstrap_status(state: State<'_, AppState>) -> BootstrapStatusDto {
     match state.bootstrap_status() {
-        BootstrapStatus::Ready {
-            config,
-            imported_preferences,
-            migrated,
-        } => BootstrapStatusDto::Ready {
+        BootstrapStatus::Ready { config } => BootstrapStatusDto::Ready {
             config: config.into(),
-            imported_preferences,
-            migrated,
         },
         BootstrapStatus::RecoveryRequired { error } => BootstrapStatusDto::RecoveryRequired {
             error: crate::error::dto(&error),

@@ -17,8 +17,8 @@ pub use ids::{EntryId, IdentityError, ModListId, TagId};
 pub use library::{
     Alias, GroupChild, Library, LibrarySettings, ModIdentity, ModList, ModListEntry, ModListIndex,
     ModListSummary, ModTagBinding, TagDef, flatten_active_mods, identity_key,
-    merge_library_settings, merge_library_settings_aliases, mod_identity_from_catalog,
-    mod_list_from_active_mods, mod_list_from_official_content, regenerate_entry_ids,
+    merge_library_settings, merge_library_settings_aliases, mod_list_from_active_mods,
+    mod_list_from_official_content, regenerate_entry_ids,
 };
 pub use mod_metadata::{ModMetadata, Rules};
 pub use package_id::PackageId;

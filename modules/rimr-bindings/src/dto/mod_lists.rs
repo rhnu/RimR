@@ -10,12 +10,6 @@ use super::mods::ModsConfigDto;
 #[ts(rename_all = "camelCase")]
 pub struct ModIdentityDto {
     pub package_id: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub source_kind: Option<super::mods::SourceKindDto>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub source_key: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub steam_app_id: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]

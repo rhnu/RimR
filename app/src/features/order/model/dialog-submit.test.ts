@@ -5,9 +5,6 @@ import { submitOrderDialog, type DialogSubmitActions } from './dialog-submit';
 
 const identity: ModIdentityDto = {
   packageId: 'foo.bar',
-  sourceKind: 'local',
-  sourceKey: 'local:foo.bar',
-  steamAppId: null,
 };
 
 function actions(): DialogSubmitActions {

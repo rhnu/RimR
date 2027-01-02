@@ -7,7 +7,7 @@ use crate::app_config::AppConfig;
 fn resolves_specific_workshop_copy_without_using_its_package_id_or_touching_disk() {
     let mut config = AppConfig::default();
     config.paths.workshop_mods_dir = Some("workshop".into());
-    let state = AppState::with_config(None, config, None, None, false);
+    let state = AppState::with_config(None, config, None);
     let mut catalog = ModCatalog::new();
     for (path, kind) in [
         ("local/22", SourceKind::Local),

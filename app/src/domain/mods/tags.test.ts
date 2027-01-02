@@ -19,9 +19,6 @@ import {
 
 const ident = (packageId: string): ModIdentityDto => ({
   packageId,
-  sourceKind: 'local',
-  sourceKey: `local:${packageId}`,
-  steamAppId: null,
 });
 
 const def = (id: string, name: string, color?: string): TagDefDto => ({

@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use rimr_core::{ModListId, ModMetadata, ModSourceKey, SourceKind, mod_list_from_active_mods};
 
 use super::*;
@@ -24,7 +26,7 @@ impl Fixture {
                 ..PathsConfig::default()
             },
         };
-        let state = AppState::with_config(None, config, None, None, false);
+        let state = AppState::with_config(None, config, None);
         Self {
             _root: root,
             state,
@@ -68,7 +70,7 @@ fn imported_workshop_load_id_survives_list_creation_and_apply_projection() {
         String::from("author.example_steam"),
         String::from("author.example"),
     ];
-    let list = mod_list_from_active_mods(ModListId::new(), "Imported", &imported, Some(&catalog));
+    let list = mod_list_from_active_mods(ModListId::new(), "Imported", &imported);
     let projection = apply_projection(&flatten_active_mods(&list.entries), &catalog);
     assert_eq!(projection.active_mods, imported);
     assert_eq!(projection.skipped_missing_packages, Vec::<String>::new());
@@ -99,7 +101,6 @@ fn request() -> ApplyModListRequest {
             "mod.missing".into(),
             "mod.installed".into(),
         ],
-        None,
     );
     ApplyModListRequest {
         mod_list: dto::mod_list_from_core(&list),
@@ -143,7 +144,7 @@ async fn apply_uses_current_game_fields_and_reports_the_written_order_without_sa
         Some(&written)
     );
     let data_dir = fixture.state.rimr_data_dir().unwrap();
-    assert!(!current::library_path(&data_dir).exists());
+    assert!(!crate::storage::path(&data_dir).exists());
 }
 
 #[tokio::test]

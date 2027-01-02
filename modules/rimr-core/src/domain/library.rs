@@ -7,7 +7,6 @@ use serde::{Deserialize, Serialize};
 use crate::{
     diagnostics::DiagnosticSuppression,
     domain::{EntryId, ModCatalog, ModListId, TagId},
-    ports::SourceKind,
 };
 
 /// Base-game Core package id.
@@ -22,21 +21,12 @@ const RIMWORLD_DLC_PACKAGE_IDS: &[&str] = &[
     "ludeon.rimworld.odyssey",
 ];
 
-/// Identity of a single mod within a mod list or library settings alias.
-///
-/// `source_kind` and `source_key` are opaque to the core — the core never
-/// interprets them as filesystem paths. The host adapter populates them from
-/// the discovered [`crate::ports::ModSourceEntry`] / [`ModCatalog`].
+/// Lists keep the game's loading ID, including any Workshop suffix.
+/// Aliases and tags use the logical package ID shared by installed copies.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ModIdentity {
     pub package_id: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub source_kind: Option<SourceKind>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub source_key: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub steam_app_id: Option<u32>,
 }
 
 /// A user-defined display alias for a logical mod.
@@ -211,34 +201,20 @@ pub fn regenerate_entry_ids(entries: &mut [ModListEntry]) {
     }
 }
 
-/// Builds a [`ModIdentity`] by looking up the catalog for source info.
-pub fn mod_identity_from_catalog(package_id: &str, catalog: Option<&ModCatalog>) -> ModIdentity {
-    let metadata = catalog.and_then(|catalog| {
-        let load_id = catalog.resolve_config_load_id(&crate::domain::PackageId::new(package_id))?;
-        catalog.get(load_id)
-    });
-    ModIdentity {
-        package_id: package_id.to_string(),
-        source_kind: metadata.map(|m| m.source_kind),
-        source_key: metadata.map(|m| m.source_key.as_str().to_string()),
-        steam_app_id: metadata.and_then(|m| m.steam_app_id),
-    }
-}
-
-/// Creates a new mod list from a flat list of active package ids, looking up
-/// source info from the catalog when available.
+/// Preserves game loading IDs and their order even for unavailable mods.
 pub fn mod_list_from_active_mods(
     id: ModListId,
     name: impl Into<String>,
     active_mods: &[String],
-    catalog: Option<&ModCatalog>,
 ) -> ModList {
     let entries = active_mods
         .iter()
         .map(|package_id| ModListEntry::Mod {
             id: EntryId::new(),
             active: true,
-            identity: mod_identity_from_catalog(package_id, catalog),
+            identity: ModIdentity {
+                package_id: package_id.clone(),
+            },
         })
         .collect::<Vec<_>>();
     ModList {
@@ -250,62 +226,27 @@ pub fn mod_list_from_active_mods(
     }
 }
 
-/// Creates a new mod list pre-populated with official `RimWorld` content only:
-/// Core followed by each installed DLC, in `RimWorld`'s DLC package order. DLCs
-/// not present in `catalog` are dropped so the list reflects DLCs the user
-/// actually owns.
-///
-/// When `catalog` is `None` or Core is not found in it, a single Core entry
-/// built from a bare package id is produced (no source enrichment).
+/// Selects installed official content in game order. If no official content
+/// was discovered, start with Core alone.
 pub fn mod_list_from_official_content(
     id: ModListId,
     name: impl Into<String>,
     catalog: Option<&ModCatalog>,
 ) -> ModList {
-    let official_ids = std::iter::once(CORE_PACKAGE_ID)
+    let mut official_ids = std::iter::once(CORE_PACKAGE_ID)
         .chain(RIMWORLD_DLC_PACKAGE_IDS.iter().copied())
-        .collect::<Vec<_>>();
-    let entries = official_ids
-        .iter()
         .filter(|package_id| {
             catalog.is_some_and(|c| c.contains(&crate::domain::PackageId::new(package_id)))
         })
-        .map(|package_id| ModListEntry::Mod {
-            id: EntryId::new(),
-            active: true,
-            identity: mod_identity_from_catalog(package_id, catalog),
-        })
+        .map(str::to_owned)
         .collect::<Vec<_>>();
-    let entries = if entries.is_empty() {
-        vec![ModListEntry::Mod {
-            id: EntryId::new(),
-            active: true,
-            identity: ModIdentity {
-                package_id: CORE_PACKAGE_ID.to_string(),
-                source_kind: None,
-                source_key: None,
-                steam_app_id: None,
-            },
-        }]
-    } else {
-        entries
-    };
-    ModList {
-        revision: 0,
-        id,
-        name: name.into(),
-        note: None,
-        entries,
+    if official_ids.is_empty() {
+        official_ids.push(CORE_PACKAGE_ID.to_owned());
     }
+    mod_list_from_active_mods(id, name, &official_ids)
 }
 
-/// Returns a stable string key for comparing two [`ModIdentity`] values.
-///
-/// Only the `package_id` participates. The source fields are provenance
-/// hints captured when the entry was created: `source_key` is a host path
-/// that changes when a mod moves between the Workshop and local folders, when
-/// the game is reinstalled, or when a folder is renamed. Keying on them made
-/// aliases and tag bindings silently detach from their mod.
+/// Canonical package key for matching aliases and tag bindings.
 pub fn identity_key(identity: &ModIdentity) -> String {
     crate::domain::PackageId::new(&identity.package_id).to_string()
 }

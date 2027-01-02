@@ -1,7 +1,6 @@
 //! Application configuration and platform defaults.
 use std::path::PathBuf;
 
-pub use rimr_bindings::app_config::UiConfig;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -82,7 +81,7 @@ impl From<AppConfig> for rimr_bindings::app_config::AppConfig {
 
 pub fn default_config_path() -> Option<PathBuf> {
     directories::ProjectDirs::from("dev", "rimr", "RimR")
-        .map(|dirs| dirs.config_dir().join("config.json"))
+        .map(|dirs| dirs.config_dir().join("current/config.json"))
 }
 
 pub fn default_data_dir() -> Option<PathBuf> {

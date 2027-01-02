@@ -26,21 +26,23 @@ it('keeps both copies through sync and projects their exact load IDs for Apply',
       kind: 'mod',
       id: 'existing',
       active: true,
-      identity: { packageId, sourceKey: workshop.sourceKey },
+      identity: { packageId },
     },
   ]);
   const sources = [workshop, local];
-  const { modList } = syncModListFromGame(original, [workshopLoadId, packageId], sources, generate);
+  const { modList } = syncModListFromGame(original, [workshopLoadId, packageId], generate);
 
   expect(modList.entries).toMatchObject([
-    { identity: { packageId: workshopLoadId, sourceKey: workshop.sourceKey } },
+    { identity: { packageId: workshopLoadId } },
     { id: 'existing', identity: { packageId } },
   ]);
   expect(buildApplyProjection(modList, modsByLoadId(sources)).activeMods).toEqual([
     workshopLoadId,
     packageId,
   ]);
-  expect(buildApplyProjection(modList, modsByLoadId([local]))).toEqual({
+  const remaining = buildApplyProjection(modList, modsByLoadId([local]));
+  expect(classifyMissingEntries(modList, [local]).active).toEqual([]);
+  expect(remaining).toEqual({
     activeMods: [workshopLoadId],
     events: [{ kind: 'sameCopySkipped', packageId, first: workshopLoadId }],
   });
@@ -49,9 +51,8 @@ it('keeps both copies through sync and projects their exact load IDs for Apply',
 it('keeps a stale suffix in the draft when the game can load the remaining copy', () => {
   const ordinary = mod('example.mod', 'Remaining copy');
   const staleId = 'example.mod_steam';
-  const { modList } = syncModListFromGame(baseModList([]), [staleId], [ordinary], generate);
+  const { modList } = syncModListFromGame(baseModList([]), [staleId], generate);
   expect(flattenModListEntries(modList.entries)).toEqual([staleId]);
-  expect(classifyMissingEntries(modList, [ordinary]).active).toEqual([]);
   expect(unintroducedMods([ordinary], modList.entries)).toEqual([]);
   expect(buildApplyProjection(modList, modsByLoadId([ordinary]))).toEqual({
     activeMods: [staleId],
@@ -67,12 +68,7 @@ describe('order model game sync', () => {
       index: 3,
     });
 
-    const result = syncModListFromGame(
-      current,
-      ['c.extra', 'b.dep', 'a.core'],
-      catalogMods,
-      generate,
-    );
+    const result = syncModListFromGame(current, ['c.extra', 'b.dep', 'a.core'], generate);
 
     expect(flattenModListEntries(result.modList.entries)).toEqual(['c.extra', 'b.dep', 'a.core']);
     expect(result.diff.items.some((item) => item.kind === 'groupSplit')).toBe(false);
@@ -96,12 +92,7 @@ describe('order model game sync', () => {
       index: 1,
     });
 
-    const result = syncModListFromGame(
-      grouped,
-      ['b.dep', 'a.core', 'c.extra'],
-      catalogMods,
-      generate,
-    );
+    const result = syncModListFromGame(grouped, ['b.dep', 'a.core', 'c.extra'], generate);
 
     expect(flattenModListEntries(result.modList.entries)).toEqual(['b.dep', 'a.core', 'c.extra']);
     expect(result.diff.items).toContainEqual({
@@ -118,7 +109,7 @@ describe('order model game sync', () => {
   });
 
   it('reports added and removed packages without allowing separators into activeMods', () => {
-    const result = syncModListFromGame(baseModList(), ['b.dep', 'c.extra'], catalogMods, generate);
+    const result = syncModListFromGame(baseModList(), ['b.dep', 'c.extra'], generate);
 
     expect(result.diff.items).toContainEqual({ kind: 'added', packageId: 'c.extra', toIndex: 1 });
     expect(result.diff.items).toContainEqual({
@@ -150,7 +141,7 @@ describe('order model game sync', () => {
       active: false,
     });
 
-    const result = syncModListFromGame(withInactive, ['b.dep', 'a.core'], catalogMods, generate);
+    const result = syncModListFromGame(withInactive, ['b.dep', 'a.core'], generate);
 
     expect(flattenModListEntries(result.modList.entries)).toEqual(['b.dep', 'a.core']);
     expect(result.modList.entries[0]).toMatchObject({

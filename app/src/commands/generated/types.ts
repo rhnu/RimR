@@ -5,11 +5,9 @@ export type JsonValue = null | boolean | number | string | JsonValue[] | { [key:
 
 export type AppConfig = { paths: PathsConfig, };
 
-export type BootstrapStatusDto = { "status": "ready", config: AppConfig, importedPreferences: UiConfig | null, migrated: boolean, } | { "status": "recoveryRequired", error: CommandError, };
+export type BootstrapStatusDto = { "status": "ready", config: AppConfig, } | { "status": "recoveryRequired", error: CommandError, };
 
 export type PathsConfig = { gameDir: string | null, gameDataDir: string | null, localModsDir: string | null, workshopModsDir: string | null, rimrDataDir: string | null, };
-
-export type UiConfig = { theme: Theme | null, locale: Locale | null, };
 
 export type Theme = "light" | "dark" | "system";
 
@@ -125,7 +123,7 @@ export type ValidateOrderDto = { report: ValidationReportDto, };
 
 export type ValidationReportDto = { errors: Array<DiagnosticDto>, warnings: Array<DiagnosticDto>, infos: Array<DiagnosticDto>, isClean: boolean, hasErrors: boolean, };
 
-export type ModIdentityDto = { packageId: string, sourceKind?: SourceKindDto | null, sourceKey?: string | null, steamAppId?: number | null, };
+export type ModIdentityDto = { packageId: string, };
 
 export type DisplayAliasDto = { identity: ModIdentityDto, displayAlias: string, };
 

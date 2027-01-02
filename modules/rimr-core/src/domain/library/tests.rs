@@ -1,38 +1,30 @@
 use super::*;
+use crate::SourceKind;
 
-fn identity(package_id: &str, kind: SourceKind, source_key: &str) -> ModIdentity {
-    ModIdentity {
-        package_id: package_id.to_string(),
-        source_kind: Some(kind),
-        source_key: Some(source_key.to_string()),
-        steam_app_id: None,
-    }
-}
-
-fn bare_identity(package_id: &str) -> ModIdentity {
+fn identity(package_id: &str) -> ModIdentity {
     ModIdentity {
         package_id: package_id.into(),
-        source_kind: None,
-        source_key: None,
-        steam_app_id: None,
     }
 }
 
 #[test]
 fn logical_identity_normalizes_package_and_ignores_installation() {
-    let workshop = identity(" Foo.Bar ", SourceKind::Workshop, "workshop/12345");
-    let local = identity("foo.bar", SourceKind::Local, "Mods/FooBar");
+    let workshop = serde_json::from_value(serde_json::json!({
+        "packageId": " Foo.Bar ",
+        "sourceKind": "workshop",
+        "sourceKey": "workshop/12345",
+        "steamAppId": 294_100
+    }))
+    .unwrap();
+    let local = identity("foo.bar");
     assert_eq!(identity_key(&workshop), identity_key(&local));
-    assert_ne!(
-        identity_key(&local),
-        identity_key(&bare_identity("other.mod"))
-    );
+    assert_ne!(identity_key(&local), identity_key(&identity("other.mod")));
 }
 
 #[test]
 fn repeated_packages_and_names_receive_independent_ids() {
-    let list = mod_list_from_active_mods(ModListId::new(), "Same", &["a".into(), "a".into()], None);
-    let other = mod_list_from_active_mods(ModListId::new(), "Same", &["a".into()], None);
+    let list = mod_list_from_active_mods(ModListId::new(), "Same", &["a".into(), "a".into()]);
+    let other = mod_list_from_active_mods(ModListId::new(), "Same", &["a".into()]);
     assert_ne!(list.id, other.id);
     let ids: Vec<_> = list
         .entries
@@ -53,7 +45,7 @@ fn structured_entries() -> Vec<ModListEntry> {
         ModListEntry::Mod {
             id: EntryId::new(),
             active: true,
-            identity: bare_identity("before"),
+            identity: identity("before"),
         },
         ModListEntry::Separator {
             id: EntryId::new(),
@@ -69,24 +61,24 @@ fn structured_entries() -> Vec<ModListEntry> {
                 GroupChild {
                     id: EntryId::new(),
                     active: true,
-                    identity: bare_identity("inside"),
+                    identity: identity("inside"),
                 },
                 GroupChild {
                     id: EntryId::new(),
                     active: false,
-                    identity: bare_identity("disabled-child"),
+                    identity: identity("disabled-child"),
                 },
             ],
         },
         ModListEntry::Mod {
             id: EntryId::new(),
             active: false,
-            identity: bare_identity("disabled"),
+            identity: identity("disabled"),
         },
         ModListEntry::Mod {
             id: EntryId::new(),
             active: true,
-            identity: bare_identity("after"),
+            identity: identity("after"),
         },
     ]
 }
@@ -138,7 +130,8 @@ fn copying_regenerates_all_entry_ids_and_preserves_structure() {
 
 #[test]
 fn mod_list_serialization_contains_uuid_identity_and_entries() {
-    let list = mod_list_from_active_mods(ModListId::new(), "List", &["a".into()], None);
+    let list = mod_list_from_active_mods(ModListId::new(), "List", &["a_steam".into()]);
+    assert_eq!(flatten_active_mods(&list.entries), ["a_steam"]);
     let value = serde_json::to_value(&list).unwrap();
     assert_eq!(value["id"], list.id.to_string());
     assert!(value.get("formatVersion").is_none());
@@ -193,7 +186,7 @@ fn settings_merge_replaces_logical_mod_overrides_and_retains_local_revision() {
         revision: 5,
         diagnostic_suppressions: Vec::new(),
         aliases: vec![Alias {
-            identity: bare_identity(" A "),
+            identity: identity(" A "),
             display_alias: "local".into(),
         }],
         tag_defs: vec![TagDef {
@@ -202,7 +195,7 @@ fn settings_merge_replaces_logical_mod_overrides_and_retains_local_revision() {
             color: None,
         }],
         mod_tags: vec![ModTagBinding {
-            identity: bare_identity("a"),
+            identity: identity("a"),
             tag_ids: vec![local_tag],
         }],
     };
@@ -210,7 +203,7 @@ fn settings_merge_replaces_logical_mod_overrides_and_retains_local_revision() {
         revision: 100,
         diagnostic_suppressions: Vec::new(),
         aliases: vec![Alias {
-            identity: bare_identity("a"),
+            identity: identity("a"),
             display_alias: "imported".into(),
         }],
         tag_defs: vec![TagDef {
@@ -219,7 +212,7 @@ fn settings_merge_replaces_logical_mod_overrides_and_retains_local_revision() {
             color: None,
         }],
         mod_tags: vec![ModTagBinding {
-            identity: bare_identity("a"),
+            identity: identity("a"),
             tag_ids: vec![imported_tag],
         }],
     };
@@ -248,7 +241,7 @@ fn reimporting_current_settings_preserves_tag_identity() {
             color: None,
         }],
         mod_tags: vec![ModTagBinding {
-            identity: bare_identity("test.mod"),
+            identity: identity("test.mod"),
             tag_ids: vec![tag_id],
         }],
         ..LibrarySettings::default()

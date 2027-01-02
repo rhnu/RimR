@@ -84,9 +84,11 @@ PR 和 main 推送按变更范围并行检查，发布 tag 运行完整检查。
 
 桌面主窗口创建时保持隐藏。[Tauri 入口](../app/src-tauri/src/lib.rs)按系统主题设置背景后显示窗口，窗口状态插件负责恢复几何位置和大小。[启动 HTML](../app/index.html)在 React 接管前使用同一组背景色。
 
-current 仓储只读写当前命名空间。legacy 只解码旧配置、旧库和 portable 文件，返回候选；bootstrap 负责在无当前数据时调用它们，并在整体校验后交给 current 仓储提交。正常读取不能顺带迁移或重写旧源。新数据损坏时必须报错，不能用旧数据回退覆盖。
+[启动](../modules/rimr-app/src/bootstrap.rs)与[切换数据目录](../modules/rimr-app/src/state.rs)先调用[数据库准备流程](../modules/rimr-app/src/storage/schema.rs)。配置文件独立记录数据目录。配置 v1 允许从 0.5.4 的 JSON 库首次转换，v2 要求已配置的数据库存在。启动成功后才更新配置。切换目录先准备目标库，不会把原库复制过去。
 
-库使用单个版本化 JSON 快照，原子替换并串行写入。保存使用 revision 检查过期请求，不能以最后到达的请求无条件覆盖。迁移失败不允许静默丢弃某份列表或某条记录；失败后保持旧源可读，重启仍能继续。文件原子替换与“调用返回成功”共同决定提交是否完成，不要把临时文件存在视为成功。
+SQLite 随程序编译。库用 `application_id` 区分文件类型，`rusqlite_migration` 独占 `user_version`。从[初始结构](../modules/rimr-app/src/storage/migrations/0001_initial.sql)开始，每次变更新增一个按序编号的 SQL 文件，并在 `schema.rs` 的 `STEPS` 末尾注册。已发布的迁移不改写、不调序。每个连接开启外键。已有库升级前使用 SQLite 备份接口保留原库，迁移出错、库损坏或版本过高时停止打开。
+
+[仓储](../modules/rimr-app/src/storage.rs)只处理准备好的当前结构。写事务在检查修订号前取得写锁。保存列表只替换该列表的条目，设置按变化的记录写入。读取、校验和写入不能跨越异步文件操作。版本化文件的解码和转换留在[交换格式](../modules/rimr-app/src/portable.rs)或[首次快照转换](../modules/rimr-app/src/storage/snapshot.rs)中，业务用例不判断文件版本。数据库结构、路径配置、各类交换格式、程序发布版本和编辑修订号分别演进。
 
 `entries` 是列表结构与顺序的唯一事实。`activeMods` 必须派生；不能为修复不一致而在多个层分别维护两份数组。`ModListId`、`EntryId`、`TagId` 是独立 UUID v4 强类型，不能从名称或 package ID 派生。迁移和导入分配新身份时要同时维护全部引用。
 

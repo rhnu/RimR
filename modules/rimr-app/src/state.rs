@@ -3,14 +3,17 @@ use std::{collections::HashMap, path::PathBuf, sync::RwLock};
 
 use crate::{
     WorkspaceSession,
-    app_config::{AppConfig, UiConfig, default_config_path},
-    bootstrap, current,
+    app_config::{AppConfig, default_config_path},
+    bootstrap,
     error::{AppError, AppErrorCode, AppResult},
+    files,
     mod_file_info::{CachedModFolderSize, CachedModPreview},
     paths,
     source::SourceRoots,
+    storage,
 };
 
+mod exchange;
 mod library;
 mod local_copy;
 mod logs;
@@ -22,8 +25,6 @@ mod workshop;
 pub struct AppState {
     config_path: Option<PathBuf>,
     bootstrap_error: Option<AppError>,
-    imported_preferences: Option<UiConfig>,
-    migrated: bool,
     operations: tokio::sync::Mutex<()>,
     workshop_operation: tokio::sync::Mutex<()>,
     inner: RwLock<SessionState>,
@@ -45,14 +46,8 @@ struct CanonicalSourceRoots {
 }
 
 pub enum BootstrapStatus {
-    Ready {
-        config: AppConfig,
-        imported_preferences: Option<UiConfig>,
-        migrated: bool,
-    },
-    RecoveryRequired {
-        error: AppError,
-    },
+    Ready { config: AppConfig },
+    RecoveryRequired { error: AppError },
 }
 
 impl AppState {
@@ -71,24 +66,14 @@ impl AppState {
 
     /// # Errors
     /// Returns a source, parsing, validation, or state error if the operation cannot complete.
-    pub fn new(legacy_path: &std::path::Path) -> AppResult<Self> {
-        let ready = bootstrap::run(legacy_path)?;
-        Ok(Self::with_config(
-            Some(ready.config_path),
-            ready.config,
-            None,
-            ready.imported_preferences,
-            ready.migrated,
-        ))
+    pub fn new(path: &std::path::Path) -> AppResult<Self> {
+        let config = bootstrap::run(path)?;
+        Ok(Self::with_config(Some(path.to_owned()), config, None))
     }
 
     pub fn bootstrap_status(&self) -> BootstrapStatus {
         match self.get_config() {
-            Ok(config) => BootstrapStatus::Ready {
-                config,
-                imported_preferences: self.imported_preferences.clone(),
-                migrated: self.migrated,
-            },
+            Ok(config) => BootstrapStatus::Ready { config },
             Err(error) => BootstrapStatus::RecoveryRequired { error },
         }
     }
@@ -102,14 +87,16 @@ impl AppState {
             .map_err(|source| conflict().with_source(source))?;
         let mut state = self.write_state()?;
         let data_dir = bootstrap::data_dir(&config)?;
-        bootstrap::prepare_library(&data_dir)?;
+        if bootstrap::data_dir(&state.config)? != data_dir {
+            storage::prepare(&data_dir, storage::OpenMode::NewOrSelected)?;
+        }
         let path = self.config_path.as_ref().ok_or_else(|| {
             AppError::new(
                 AppErrorCode::RecoveryRequired,
                 "configuration is not initialized",
             )
         })?;
-        current::save_config(path, &config)?;
+        files::save_config(path, &config)?;
         let paths_changed = state.config.paths_changed(&config);
         state.config = config.clone();
         if paths_changed {
@@ -166,21 +153,17 @@ impl AppState {
     }
 
     fn failed(error: AppError) -> Self {
-        Self::with_config(None, AppConfig::default(), Some(error), None, false)
+        Self::with_config(None, AppConfig::default(), Some(error))
     }
 
     fn with_config(
         config_path: Option<PathBuf>,
         config: AppConfig,
         bootstrap_error: Option<AppError>,
-        imported_preferences: Option<UiConfig>,
-        migrated: bool,
     ) -> Self {
         Self {
             config_path,
             bootstrap_error,
-            imported_preferences,
-            migrated,
             operations: tokio::sync::Mutex::new(()),
             workshop_operation: tokio::sync::Mutex::new(()),
             inner: RwLock::new(SessionState {

@@ -75,7 +75,6 @@ export function useOrderSync({
 
   const { handleSyncFromGame } = useSyncFromGame({
     draft,
-    mods,
     modListDirty,
     activeMods,
     refetchActiveList,
@@ -85,7 +84,6 @@ export function useOrderSync({
 
   const { applySaveSync } = useSaveSync({
     draft,
-    mods,
     modListDirty,
     applyDraft,
     resetSelections,
@@ -103,7 +101,6 @@ export function useOrderSync({
 
 function useSyncFromGame({
   draft,
-  mods,
   modListDirty,
   activeMods,
   refetchActiveList,
@@ -111,7 +108,6 @@ function useSyncFromGame({
   setDialog,
 }: {
   draft: ModListDto | null;
-  mods: ModMetadataDto[];
   modListDirty: boolean;
   activeMods: string[] | undefined;
   refetchActiveList: () => Promise<string[] | undefined>;
@@ -131,7 +127,7 @@ function useSyncFromGame({
           return;
         const gameActiveMods = nextActiveMods ?? activeMods;
         if (!gameActiveMods) return;
-        const sync = syncModListFromGame(draft, gameActiveMods, mods);
+        const sync = syncModListFromGame(draft, gameActiveMods);
         if (activeModsEqual(sync.modList, draft)) {
           toast.info(t('toast.gameOrderAlreadySynced'));
           return;
@@ -151,14 +147,12 @@ function useSyncFromGame({
 
 function useSaveSync({
   draft,
-  mods,
   modListDirty,
   applyDraft,
   resetSelections,
   setDialog,
 }: {
   draft: ModListDto | null;
-  mods: ModMetadataDto[];
   modListDirty: boolean;
   applyDraft: (action: ModListAction) => void;
   resetSelections: () => void;
@@ -188,7 +182,7 @@ function useSaveSync({
       toast.info(t('toast.saveSyncTargetChanged'));
       return;
     }
-    const sync = syncModListFromGame(draft, pending.modIds, mods);
+    const sync = syncModListFromGame(draft, pending.modIds);
     if (activeModsEqual(sync.modList, draft)) {
       toast.info(t('toast.saveOrderAlreadySynced'));
       return;
@@ -200,7 +194,7 @@ function useSaveSync({
       requiresConfirmation(sync, modListDirty),
       'syncFromSave',
     );
-  }, [pending, draft, mods, modListDirty, setDialog, t, applySaveSync, client]);
+  }, [pending, draft, modListDirty, setDialog, t, applySaveSync, client]);
 
   return { applySaveSync };
 }

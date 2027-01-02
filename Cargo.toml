@@ -35,6 +35,8 @@ rimr-bindings = { path = "modules/rimr-bindings" }
 rimr-app = { path = "modules/rimr-app" }
 rimr-core = { path = "modules/rimr-core" }
 rimr-steam = { path = "modules/rimr-steam" }
+rusqlite = { version = "0.43.0", default-features = false, features = ["bundled", "backup", "fallible_uint"] }
+rusqlite_migration = "2.9.0"
 rustix = "1.1.6"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"

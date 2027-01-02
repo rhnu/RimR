@@ -253,14 +253,6 @@ fn diagnostic_location(location: &rimr_core::DiagnosticLocation) -> DiagnosticLo
     }
 }
 
-pub fn source_kind_to_core(dto: SourceKindDto) -> SourceKind {
-    match dto {
-        SourceKindDto::Expansion => SourceKind::Expansion,
-        SourceKindDto::Local => SourceKind::Local,
-        SourceKindDto::Workshop => SourceKind::Workshop,
-    }
-}
-
 pub fn source_kind(kind: SourceKind) -> SourceKindDto {
     match kind {
         SourceKind::Expansion => SourceKindDto::Expansion,

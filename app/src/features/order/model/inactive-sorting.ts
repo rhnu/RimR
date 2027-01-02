@@ -43,7 +43,7 @@ function compareCandidates(a: SortCandidate, b: SortCandidate, ctx: InactiveSort
   if (primary !== 0) return primary * sortMultiplier(ctx);
   return (
     compareText(a.identity.packageId, b.identity.packageId) ||
-    compareText(a.identity.sourceKey ?? '', b.identity.sourceKey ?? '')
+    compareText(a.mod?.sourceKey ?? '', b.mod?.sourceKey ?? '')
   );
 }
 
@@ -90,7 +90,7 @@ function candidateSortText({ identity, mod }: SortCandidate, ctx: InactiveSortOp
     case 'author':
       return mod?.authors[0] ?? '';
     case 'source':
-      return mod?.sourceKind ?? identity.sourceKind ?? '';
+      return mod?.sourceKind ?? '';
     case 'modifiedAt':
       return String(mod?.modifiedAtMs ?? 0);
   }

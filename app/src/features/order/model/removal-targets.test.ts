@@ -7,7 +7,7 @@ function modEntry(id: string): ModListEntryDto {
     kind: 'mod',
     id,
     active: true,
-    identity: { packageId: id, sourceKind: 'local', sourceKey: `C:/Mods/${id}`, steamAppId: null },
+    identity: { packageId: id },
   };
 }
 

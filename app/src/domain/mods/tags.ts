@@ -46,7 +46,7 @@ export function upsertModTags(
   const next = bindings.filter((binding) => !identityMatches(binding.identity, identity));
   if (tagIds.length > 0) {
     next.push({
-      identity: { ...identity, packageId: normalizePackageId(identity.packageId) },
+      identity: { packageId: normalizePackageId(identity.packageId) },
       tagIds: [...new Set(tagIds)],
     });
   }

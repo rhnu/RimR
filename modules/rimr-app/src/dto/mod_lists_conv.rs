@@ -10,10 +10,7 @@ use rimr_core::{
     ModTagBinding as CoreModTagBinding, TagDef as CoreTagDef,
 };
 
-use super::mods_conv::{
-    diagnostic_suppression_from_core, diagnostic_suppression_to_core, source_kind,
-    source_kind_to_core,
-};
+use super::mods_conv::{diagnostic_suppression_from_core, diagnostic_suppression_to_core};
 use crate::{
     AppResult, LibrarySettingsFile as CoreLibrarySettingsFile, ModListFile as CoreModListFile,
 };
@@ -21,18 +18,12 @@ use crate::{
 pub fn mod_identity_to_core(dto: &ModIdentityDto) -> CoreModIdentity {
     CoreModIdentity {
         package_id: dto.package_id.clone(),
-        source_kind: dto.source_kind.map(source_kind_to_core),
-        source_key: dto.source_key.clone(),
-        steam_app_id: dto.steam_app_id,
     }
 }
 
 pub fn mod_identity_from_core(identity: &CoreModIdentity) -> ModIdentityDto {
     ModIdentityDto {
         package_id: identity.package_id.clone(),
-        source_kind: identity.source_kind.map(source_kind),
-        source_key: identity.source_key.clone(),
-        steam_app_id: identity.steam_app_id,
     }
 }
 

@@ -41,13 +41,13 @@ it('scopes mixed inactive rows to the exact catalog copy and the live entry and 
     kind: 'mod',
     id: 'entry-a',
     active: false,
-    identity: { packageId: 'A.MOD', sourceKey: local.sourceKey },
+    identity: { packageId: 'A.MOD' },
   };
   const entryTarget: OrderRowTarget = { kind: 'entry', entry };
   const catalogTarget: OrderRowTarget = { kind: 'catalog', mod: local };
   const childTarget: OrderRowTarget = {
     kind: 'mod',
-    identity: { packageId: child.packageId, sourceKey: 'local:child-old' },
+    identity: { packageId: child.packageId },
   };
   const selection = [catalogTarget, entryTarget, childTarget];
 

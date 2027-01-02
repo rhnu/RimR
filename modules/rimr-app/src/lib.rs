@@ -2,25 +2,28 @@
 
 mod app;
 pub mod app_config;
-pub mod bootstrap;
-pub mod current;
+mod bootstrap;
 pub mod dto;
 pub mod error;
+mod files;
 mod fs_utils;
-pub mod legacy;
 mod mod_file_info;
 pub mod paths;
 pub mod player_log;
+pub mod portable;
 pub mod ports;
 pub mod saves;
 mod services;
 pub mod source;
 pub mod state;
+mod storage;
+mod validation;
 mod workshop;
 mod workshop_runtime;
 
-pub use app::*;
+pub use app::WorkspaceSession;
 pub use error::{AppError, AppErrorCode, AppResult};
+pub use portable::*;
 pub use ports::{AppClock, Clock, ModSource};
 pub use services::*;
 pub use state::AppState;
