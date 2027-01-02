@@ -8,6 +8,8 @@ export const queryKeys = {
   appConfig: ['appConfig'] as const,
   workspace: workspaceKey,
   catalogSnapshot: (epoch: number) => [...workspaceKey(epoch), 'catalog'] as const,
+  modChanges: (epoch: number, scanId: number | null) =>
+    [...workspaceKey(epoch), 'modChanges', scanId] as const,
   activeList: (epoch: number) => [...workspaceKey(epoch), 'gameConfig'] as const,
   library: (epoch: number) => [...workspaceKey(epoch), 'library'] as const,
   modPreview: (epoch: number, sourceKey: string | null, catalogRevision: number) =>

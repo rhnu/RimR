@@ -16,6 +16,7 @@ import { SUPPORTED_LOCALES_LIST, useLocaleStore, type Locale } from '@/stores/lo
 import { useThemeStore } from '@/stores/theme';
 import { AppUpdaterContext } from './app-updater-context';
 import { HelpMenu } from './help-menu';
+import { ModChangesDialog } from './mod-changes-dialog';
 import { TOOL_CLEANUP_ITEMS } from './tools-menu-model';
 import type { useFileMenuActions } from './use-file-menu-actions';
 import type { useToolsMenuActions } from './use-tools-menu-actions';
@@ -131,7 +132,12 @@ function ModListDesktopMenu({ openMenu, setOpenMenu, modListMenu }: AppMenuBarPr
 function ToolsMenu({ openMenu, setOpenMenu, toolsActions }: AppMenuBarProps) {
   const { t } = useTranslation();
   const [suppressionOpen, setSuppressionOpen] = useState(false);
+  const [changesOpen, setChangesOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  function restoreFocus(event: Event) {
+    event.preventDefault();
+    triggerRef.current?.focus();
+  }
   return (
     <>
       <DesktopMenu
@@ -141,6 +147,14 @@ function ToolsMenu({ openMenu, setOpenMenu, toolsActions }: AppMenuBarProps) {
         openMenu={openMenu}
         setOpenMenu={setOpenMenu}
       >
+        <MenuItem
+          onSelect={() => {
+            setOpenMenu(null);
+            setChangesOpen(true);
+          }}
+        >
+          {t('modChanges.menu')}
+        </MenuItem>
         <MenuItem
           onSelect={() => {
             setOpenMenu(null);
@@ -160,13 +174,15 @@ function ToolsMenu({ openMenu, setOpenMenu, toolsActions }: AppMenuBarProps) {
           </MenuItem>
         ))}
       </DesktopMenu>
+      <ModChangesDialog
+        open={changesOpen}
+        onOpenChange={setChangesOpen}
+        onCloseAutoFocus={restoreFocus}
+      />
       <DiagnosticSuppressionDialog
         open={suppressionOpen}
         onOpenChange={setSuppressionOpen}
-        onCloseAutoFocus={(event) => {
-          event.preventDefault();
-          triggerRef.current?.focus();
-        }}
+        onCloseAutoFocus={restoreFocus}
       />
     </>
   );

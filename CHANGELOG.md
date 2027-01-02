@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- Review Workshop version changes and local file changes since your last RimWorld or RimR launch. Choose when to get startup reminders in Settings.
+- Sort inactive mods by the installed Workshop version’s update time, separately from the directory modification time.
 - RimR now stores your library in SQLite. The first upgrade converts the 0.5.4 library and keeps the original JSON file.
 - List, library settings and game backup exports use v4. Earlier exports remain readable. Installation paths and source-specific ignore rules stay on this computer.
 - Review missing active and inactive mods together. Keep placeholders or remove selected or all missing entries from the draft. Apply skips placeholders. RimR only asks again when a mod goes missing.
