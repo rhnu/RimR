@@ -6,6 +6,7 @@
 
 - RimR now stores your library in SQLite. The first upgrade converts the 0.5.4 library and keeps the original JSON file.
 - List, library settings and game backup exports use v4. Earlier exports remain readable. Installation paths and source-specific ignore rules stay on this computer.
+- Rescanning keeps missing mods in their original positions. Apply skips them, and you can remove missing active entries from the draft in one step.
 
 ## 0.5.4
 

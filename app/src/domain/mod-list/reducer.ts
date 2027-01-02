@@ -1,4 +1,5 @@
 import { createEntryId } from './ids';
+import { removeMissingActiveMods } from './missing-entries';
 import { normalizePackageId, resolveLoadId } from '@/domain/mods/identity';
 import { isPackageAddressableMod, modsByLoadId } from '@/domain/mods/catalog';
 import type { ModListDto, ModListEntryDto, ModMetadataDto } from '@/commands';
@@ -30,8 +31,6 @@ import {
   ungroup,
 } from '@/domain/mod-list/reducer-operations';
 import type { EntryIdGenerator, ModListAction } from '@/domain/mod-list/types';
-
-export { classifyMissingEntries, removeMissingEntries } from '@/domain/mod-list/missing-entries';
 
 type ActiveStateAction = Extract<
   ModListAction,
@@ -90,6 +89,8 @@ export function modListReducer(
       return removeEntries(modList, [action.entryId]);
     case 'removeEntries':
       return removeEntries(modList, action.entryIds);
+    case 'removeMissingActiveMods':
+      return removeMissingActiveMods(modList, action.packageIds);
     case 'removeGroupChild':
       return removeGroupChild(modList, action.groupId, action.childId);
     case 'moveEntry':

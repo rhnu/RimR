@@ -15,7 +15,7 @@ import { useOrderSearchModeStore } from '@/stores/order-search-mode-store';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 import { useOpenModFolder, useOpenSteamWorkshopPage } from '@/queries/native';
 import { queryKeys } from '@/queries/keys';
-import { buildApplyProjection, buildOrderDiff } from '@/domain/mod-list/diff';
+import { buildOrderDiff } from '@/domain/mod-list/diff';
 import { useOrderSync } from '@/features/order/hooks/use-order-sync';
 import type { OrderDialog } from '@/features/order/types';
 
@@ -75,13 +75,11 @@ export function useOrderSensors(activeFilter: boolean) {
 export function useControllerSync(
   data: OrderWorkspaceData,
   draftState: OrderDraftState,
-  mods: OrderDerived['mods'],
   selection: OrderSelection,
   setDialog: (dialog: OrderDialog) => void,
 ) {
   return useOrderSync({
     draft: draftState.draft,
-    mods,
     modListDirty: draftState.modListDirty,
     activeMods: data.activeList.data?.activeMods,
     refetchScan: () => data.scan.refetch({ throwOnError: true }).then((result) => result.data),
@@ -150,7 +148,7 @@ export function useApplyWithDiff(
         )
           return;
         const before = result.data?.activeMods ?? data.activeList.data?.activeMods ?? [];
-        const projection = buildApplyProjection(draft, derived.modByPackageId);
+        const projection = derived.applyProjection;
         const diff = buildOrderDiff(before, projection.activeMods, projection.events);
         setDialog({ kind: 'diffConfirm', action: 'apply', modList: draft, diff, catalogRevision });
       })
@@ -159,7 +157,7 @@ export function useApplyWithDiff(
     data.activeList,
     data.scan.data,
     data.scan.dataUpdatedAt,
-    derived.modByPackageId,
+    derived.applyProjection,
     draftState.draft,
     queryClient,
     setDialog,

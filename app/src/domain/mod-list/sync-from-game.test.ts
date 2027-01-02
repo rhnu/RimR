@@ -1,11 +1,8 @@
 import { flattenModListEntries } from './normalize';
 import { describe, expect, it } from 'vitest';
 import { baseModList, catalogMods, mod } from '@/domain/mod-list/test-fixtures';
-import {
-  classifyMissingEntries,
-  modListReducer,
-  unintroducedMods,
-} from '@/domain/mod-list/reducer';
+import { modListReducer, unintroducedMods } from '@/domain/mod-list/reducer';
+import { missingActivePackages } from './missing-entries';
 import { buildApplyProjection } from '@/domain/mod-list/diff';
 import { modsByLoadId } from '@/domain/mods/catalog';
 import { syncModListFromGame } from './sync-from-game';
@@ -41,7 +38,7 @@ it('keeps both copies through sync and projects their exact load IDs for Apply',
     packageId,
   ]);
   const remaining = buildApplyProjection(modList, modsByLoadId([local]));
-  expect(classifyMissingEntries(modList, [local]).active).toEqual([]);
+  expect(missingActivePackages(remaining)).toEqual([]);
   expect(remaining).toEqual({
     activeMods: [workshopLoadId],
     events: [{ kind: 'sameCopySkipped', packageId, first: workshopLoadId }],

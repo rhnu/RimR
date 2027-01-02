@@ -114,7 +114,7 @@ export function getOrderDialogViewModel(dialog: Exclude<OrderDialog, null>): Ord
     descriptionKey: dialogDescriptionKey(dialog),
     body: dialogBody(dialog),
     submitLabelKey: dialogSubmitLabelKey(dialog),
-    submitVariant: 'default',
+    submitVariant: dialog.kind === 'activeMissingMods' ? 'destructive' : 'default',
     submitDisabled: false,
   };
 }

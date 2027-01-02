@@ -1,5 +1,4 @@
 import type { OrderRowMenuActions } from './order-row-menu';
-import { useTranslation } from 'react-i18next';
 import { Layers } from 'lucide-react';
 import type {
   DisplayAliasDto,
@@ -75,7 +74,6 @@ export function InactiveEntryRow({
   onDoubleClick,
   ...menuActions
 }: InactiveEntryRowProps) {
-  const { t } = useTranslation();
   const mod =
     row.entry.kind === 'mod' ? resolveInstalledMod(row.entry.identity, modByPackageId) : undefined;
   return (
@@ -120,8 +118,7 @@ export function InactiveEntryRow({
         <ListSearchRowName state={searchState}>
           {inactiveEntryLabel(row.entry, aliases, modByPackageId)}
         </ListSearchRowName>
-        <ModLoadSource mod={mod} />
-        {row.missing && <span className="ml-2 text-xs text-destructive">{t('order.missing')}</span>}
+        <ModLoadSource mod={mod} missing={row.missing} />
       </span>
     </InactiveRowButton>
   );
@@ -159,7 +156,6 @@ export function InactiveChildRow({
   onEditAlias,
   ...menuActions
 }: InactiveChildRowProps) {
-  const { t } = useTranslation();
   const mod = resolveInstalledMod(row.child.identity, modByPackageId);
   return (
     <InactiveRowButton
@@ -197,8 +193,7 @@ export function InactiveChildRow({
         <ListSearchRowName state={searchState}>
           {labelForIdentity(row.child.identity, aliases, modByPackageId)}
         </ListSearchRowName>
-        <ModLoadSource mod={mod} />
-        {row.missing && <span className="ml-2 text-xs text-destructive">{t('order.missing')}</span>}
+        <ModLoadSource mod={mod} missing={row.missing} />
       </span>
     </InactiveRowButton>
   );

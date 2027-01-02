@@ -39,7 +39,7 @@ type UseOrderEditActionsParams = {
   onApplyGameSync: (result: GameSyncResult) => void;
   onApplySaveSync: (result: GameSyncResult) => void;
   onApplyToGame: (modList: ModListDto) => void;
-  onRemoveMissingMods: (modList: ModListDto, packageIds: string[]) => void;
+  onRemoveMissingMods: (packageIds: string[]) => void;
   onDiscardDraft: () => void;
 };
 
@@ -133,9 +133,13 @@ function isPreviewCurrent(
     currentDraft?.id !== library?.currentModList.id
   )
     return false;
-  if (dialog.kind !== 'diffConfirm' || dialog.action !== 'apply') return true;
+  if (dialog.kind === 'diffConfirm' && dialog.action !== 'apply') return true;
   const catalog = client.getQueryState(queryKeys.catalogSnapshot(epoch));
-  return catalog?.fetchStatus === 'idle' && catalog.dataUpdatedAt === dialog.catalogRevision;
+  return (
+    catalog?.fetchStatus === 'idle' &&
+    catalog.dataUpdatedAt === dialog.catalogRevision &&
+    (dialog.kind !== 'activeMissingMods' || catalog.status === 'success')
+  );
 }
 
 function useDialogOpenActions({

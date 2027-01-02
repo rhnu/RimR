@@ -26,7 +26,7 @@ export type OrderDialog =
   | { kind: 'renameGroup'; entryId: string; value: string }
   | { kind: 'addSeparator'; index: number; value: string }
   | { kind: 'renameSeparator'; entryId: string; value: string }
-  | { kind: 'activeMissingMods'; packageIds: string[]; modList: ModListDto }
+  | { kind: 'activeMissingMods'; packageIds: string[]; catalogRevision: number }
   | {
       kind: 'diffConfirm';
       action: 'syncFromGame';

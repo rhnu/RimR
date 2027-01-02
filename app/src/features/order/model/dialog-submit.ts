@@ -10,7 +10,7 @@ export type DialogSubmitActions = {
   onApplyGameSync: (result: GameSyncResult) => void;
   onApplySaveSync: (result: GameSyncResult) => void;
   onApplyToGame: (modList: ModListDto) => void;
-  onRemoveMissingMods: (modList: ModListDto, packageIds: string[]) => void;
+  onRemoveMissingMods: (packageIds: string[]) => void;
   onDiscardDraft: () => void;
   createActiveGroup: (name: string) => void;
   createInactiveGroup: (name: string) => void;
@@ -57,7 +57,7 @@ export function submitOrderDialog(
         actions.applyDraft({ type: 'renameSeparator', entryId: dialog.entryId, title: trimmed });
       break;
     case 'activeMissingMods':
-      actions.onRemoveMissingMods(dialog.modList, dialog.packageIds);
+      actions.onRemoveMissingMods(dialog.packageIds);
       break;
     case 'diffConfirm':
       submitDiffConfirmDialog(dialog, actions);

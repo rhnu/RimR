@@ -71,7 +71,7 @@ export function OrderWorkspace({ data, library, draftState }: OrderWorkspaceProp
           library={library}
           draftState={draftState}
           validation={diagnosticReport.summaryProps}
-          differsFromGame={derived.draftActiveModsKey !== derived.gameActiveModsKey}
+          differsFromGame={derived.differsFromGame}
           commands={commands}
           sync={sync}
           onApply={onApply}
@@ -206,13 +206,17 @@ function useWorkspaceEditing(
   const { draft, applyDraft } = draftState;
   const hasOpenDialog = useOrderDialogStore((state) => state.dialog !== null);
   useAutoMissingModsPrompt({
-    draft,
-    mods: derived.mods,
+    listId: draft.id,
+    projection: derived.applyProjection,
+    catalogRevision:
+      data.scan.isError || data.scan.fetchStatus !== 'idle' || derived.mods.length === 0
+        ? null
+        : data.scan.dataUpdatedAt,
     hasOpenDialog: hasOpenDialog || hasWorkspaceDialog,
     setDialog,
   });
   const commands = useOrderCommands(draft);
-  const sync = useControllerSync(data, draftState, derived.mods, selection, setDialog);
+  const sync = useControllerSync(data, draftState, selection, setDialog);
   const onApply = useApplyWithDiff(data, draftState, derived, setDialog);
   const edit = useOrderEditActions({
     setDialog,

@@ -19,6 +19,7 @@ import type {
   ModMetadataDto,
 } from '@/commands';
 import type { ModListAction, GameSyncResult } from '@/domain/mod-list/types';
+import type { ApplyProjection } from '@/domain/mod-list/diff';
 import type { DiagnosticState } from '@/domain/diagnostics/suppression';
 import type { AvailableModSortKey, SortDirection } from '@/domain/mods/available-mods';
 import type {
@@ -81,8 +82,8 @@ export type OrderDerived = {
   activeRows: ActiveRenderRow[];
   diagnostics: DiagnosticState;
   activeCount: number;
-  draftActiveModsKey: string;
-  gameActiveModsKey: string;
+  applyProjection: ApplyProjection;
+  differsFromGame: boolean;
   inactiveSourceKeys: (string | null | undefined)[];
   visibleActiveEntryIds: string[];
   activeSourceKeys: (string | null | undefined)[];
@@ -118,7 +119,7 @@ export type OrderSync = {
   handleRebuildCatalog: () => void;
   applyGameSync: (result: GameSyncResult) => void;
   applySaveSync: (result: GameSyncResult) => void;
-  applyMissingModRemoval: (modList: ModListDto, packageIds: string[]) => void;
+  applyMissingModRemoval: (packageIds: string[]) => void;
 };
 export type OrderEditActions = {
   setDialog: (dialog: OrderDialog) => void;

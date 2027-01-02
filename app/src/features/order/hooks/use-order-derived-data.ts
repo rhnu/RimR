@@ -1,4 +1,5 @@
 import type { OrderDerived } from '../workspace/workspace-types';
+import { buildApplyProjection } from '@/domain/mod-list/diff';
 import { activeModsKey, flattenModListEntries } from '@/domain/mod-list/normalize';
 import { modsByCatalogKey, modsByLoadId } from '@/domain/mods/catalog';
 import { useMemo } from 'react';
@@ -34,7 +35,7 @@ const EMPTY_SUPPRESSIONS: DiagnosticSuppressionDto[] = [];
 type UseOrderDerivedDataParams = {
   scan: CatalogSnapshotDto | undefined;
   library: LibraryDto | undefined;
-  draft: ModListDto | null;
+  draft: ModListDto;
   activeMods: string[];
   validationResult: ValidateOrderDto | null;
   inactiveSearch: string;
@@ -90,6 +91,7 @@ export function useOrderDerivedData({
   );
   const status = useOrderStatus(
     draft,
+    modByPackageId,
     activeMods,
     validationResult,
     scan?.diagnostics ?? EMPTY_DIAGNOSTICS,
@@ -175,13 +177,7 @@ function visibleModEntryIds(rows: ReturnType<typeof buildActiveRenderRows>): str
   );
 }
 
-/**
- * Source keys for the visible active rows, resolved against the live catalog.
- *
- * The identity stored on an entry keeps the source key it had when the mod was
- * added, which is wrong as soon as the mod moves between the Workshop and local
- * folders. Prefetching must follow where the mod is now.
- */
+/** Prefetch only from installations resolved by the current scan. */
 function sourceKeysForRows(
   rows: readonly (InactiveRenderRow | ReturnType<typeof buildActiveRenderRows>[number])[],
   modByPackageId: Map<string, ModMetadataDto>,
@@ -197,7 +193,8 @@ function sourceKeysForRows(
 }
 
 function useOrderStatus(
-  draft: ModListDto | null,
+  draft: ModListDto,
+  modByPackageId: Map<string, ModMetadataDto>,
   activeMods: string[],
   validationResult: ValidateOrderDto | null,
   scanDiagnostics: DiagnosticDto[],
@@ -207,15 +204,19 @@ function useOrderStatus(
     () => deriveDiagnosticState(scanDiagnostics, validationResult, rules),
     [validationResult, scanDiagnostics, rules],
   );
-  const draftActiveMods = useMemo(
-    () => (draft ? flattenModListEntries(draft.entries) : []),
-    [draft],
+  const activeCount = useMemo(() => flattenModListEntries(draft.entries).length, [draft.entries]);
+  const applyProjection = useMemo(
+    () => buildApplyProjection(draft, modByPackageId),
+    [draft, modByPackageId],
   );
-  const gameActiveModsKey = useMemo(() => activeModsKey(activeMods), [activeMods]);
+  const differsFromGame = useMemo(
+    () => activeModsKey(applyProjection.activeMods) !== activeModsKey(activeMods),
+    [applyProjection, activeMods],
+  );
   return {
     diagnostics,
-    activeCount: draftActiveMods.length,
-    draftActiveModsKey: activeModsKey(draftActiveMods),
-    gameActiveModsKey,
+    activeCount,
+    applyProjection,
+    differsFromGame,
   };
 }

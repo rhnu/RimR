@@ -1,12 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { baseModList, catalogMods, mod } from './test-fixtures';
 import { flattenModListEntries } from './normalize';
-import {
-  modListReducer,
-  classifyMissingEntries,
-  removeMissingEntries,
-  unintroducedMods,
-} from './reducer';
+import { modListReducer, unintroducedMods } from './reducer';
+import { buildApplyProjection } from './diff';
+import { missingActivePackages } from './missing-entries';
+import { modsByLoadId } from '@/domain/mods/catalog';
 
 const generatedId = 'f23e1419-0a57-4c52-8d41-d0e089091c9b';
 const generate = () => generatedId;
@@ -84,16 +82,37 @@ describe('mod-list editing', () => {
       'c.extra',
     ]);
   });
-  it('classifies missing enabled and disabled entries before explicit removal', () => {
+  it('retains missing entries across scans and restores their order when the mods return', () => {
+    const list = baseModList();
+    const projection = buildApplyProjection(list, modsByLoadId([catalogMods[0]]));
+    expect(missingActivePackages(projection)).toEqual(['b.dep']);
+    expect(projection.activeMods).toEqual(['a.core']);
+    const restored = buildApplyProjection(list, modsByLoadId(catalogMods));
+    expect(restored.activeMods).toEqual(['a.core', 'b.dep']);
+    expect(missingActivePackages(restored)).toEqual([]);
+  });
+  it('removes only the confirmed enabled entries, retaining inactive copies and groups', () => {
     const list = baseModList([
-      { kind: 'mod', id: 'a', active: true, identity: { packageId: 'missing.active' } },
-      { kind: 'mod', id: 'b', active: false, identity: { packageId: 'missing.inactive' } },
-      { kind: 'group', id: 'g', name: 'Retained', collapsed: false, entries: [] },
+      { kind: 'mod', id: 'top', active: true, identity: { packageId: 'one' } },
+      { kind: 'mod', id: 'kept', active: false, identity: { packageId: 'two' } },
+      {
+        kind: 'group',
+        id: 'group',
+        name: 'Retained',
+        collapsed: true,
+        entries: [
+          { id: 'child', active: true, identity: { packageId: 'two' } },
+          { id: 'kept-child', active: false, identity: { packageId: 'one' } },
+        ],
+      },
     ]);
-    expect(classifyMissingEntries(list, [])).toEqual({
-      active: ['missing.active'],
-      inactive: ['missing.inactive'],
+    const next = modListReducer(list, {
+      type: 'removeMissingActiveMods',
+      packageIds: ['one', 'two'],
     });
-    expect(removeMissingEntries(list, ['missing.active']).entries).toEqual(list.entries.slice(1));
+    expect(next.entries).toMatchObject([
+      { id: 'kept', active: false },
+      { id: 'group', collapsed: true, entries: [{ id: 'kept-child', active: false }] },
+    ]);
   });
 });

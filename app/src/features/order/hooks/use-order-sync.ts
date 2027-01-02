@@ -6,8 +6,7 @@ import { toast } from 'sonner';
 import { useCallback, useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import type { ModListDto, ModMetadataDto, CatalogSnapshotDto } from '@/commands';
-import { classifyMissingEntries, removeMissingEntries } from '@/domain/mod-list/missing-entries';
+import type { ModListDto, CatalogSnapshotDto } from '@/commands';
 import { syncModListFromGame } from '@/domain/mod-list/sync-from-game';
 import { type GameSyncResult, type ModListAction } from '@/domain/mod-list/types';
 import type { OrderDialog } from '@/features/order/types';
@@ -16,7 +15,6 @@ import { readCurrentLibrary } from '@/queries/library';
 
 export function useOrderSync({
   draft,
-  mods,
   modListDirty,
   activeMods,
   refetchScan,
@@ -26,7 +24,6 @@ export function useOrderSync({
   setDialog,
 }: {
   draft: ModListDto | null;
-  mods: ModMetadataDto[];
   modListDirty: boolean;
   activeMods: string[] | undefined;
   refetchScan: () => Promise<CatalogSnapshotDto | undefined>;
@@ -43,8 +40,8 @@ export function useOrderSync({
     toast.success(t('toast.syncedFromGame'));
   }
 
-  function applyMissingModRemoval(modList: ModListDto, packageIds: string[]): void {
-    applyDraft({ type: 'replace', modList });
+  function applyMissingModRemoval(packageIds: string[]): void {
+    applyDraft({ type: 'removeMissingActiveMods', packageIds });
     resetSelections();
     toast.success(t('toast.activeMissingModsRemoved', { count: packageIds.length }));
   }
@@ -55,19 +52,13 @@ export function useOrderSync({
     void refetchScan()
       .then((scan) => {
         if (
+          !scan ||
           useWorkspaceStore.getState().epoch !== epoch ||
           useOrderDraftStore.getState().draft !== draft
         )
           return;
-        handleCatalogScanResult({
-          draft,
-          fallbackMods: mods,
-          scan,
-          applyDraft,
-          resetSelections,
-          setDialog,
-          t,
-        });
+        // The workspace observes the published catalog and prompts once for newly missing mods.
+        toast.success(t('toast.catalogRescanned'));
         void refetchActiveList().catch(() => undefined);
       })
       .catch(() => undefined);
@@ -197,45 +188,6 @@ function useSaveSync({
   }, [pending, draft, modListDirty, setDialog, t, applySaveSync, client]);
 
   return { applySaveSync };
-}
-
-function handleCatalogScanResult({
-  draft,
-  fallbackMods,
-  scan,
-  applyDraft,
-  resetSelections,
-  setDialog,
-  t,
-}: {
-  draft: ModListDto;
-  fallbackMods: ModMetadataDto[];
-  scan: CatalogSnapshotDto | undefined;
-  applyDraft: (action: ModListAction) => void;
-  resetSelections: () => void;
-  setDialog: (dialog: OrderDialog) => void;
-  t: ReturnType<typeof useTranslation>['t'];
-}): void {
-  const catalogMods = scan?.catalog.mods ?? fallbackMods;
-  const missing = classifyMissingEntries(draft, catalogMods);
-  let nextDraft = draft;
-
-  if (missing.inactive.length > 0) {
-    nextDraft = removeMissingEntries(nextDraft, missing.inactive);
-    applyDraft({ type: 'replace', modList: nextDraft });
-    resetSelections();
-    toast.info(t('toast.inactiveMissingModsRemoved', { count: missing.inactive.length }));
-  }
-
-  if (missing.active.length > 0) {
-    setDialog({
-      kind: 'activeMissingMods',
-      packageIds: missing.active,
-      modList: removeMissingEntries(nextDraft, missing.active),
-    });
-  } else if (missing.inactive.length === 0) {
-    toast.success(t('toast.catalogRescanned'));
-  }
 }
 
 function requiresConfirmation(result: GameSyncResult, dirty: boolean): boolean {
